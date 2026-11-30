@@ -76,9 +76,11 @@ local autoHopEnabled = false
 local hopTimerValue = 15
 local hopToken = 0
 local isHopping = false
+local webhookUrl = ""
+local webhookEnabled = false
 
 -- funções declaradas antes para os callbacks da UI
-local scanAll, startAutoTravel, stopAutoTravel, clearESP
+local scanAll, startAutoTravel, stopAutoTravel, clearESP, tpToFruit, tpNearest, enqueueWebhook
 local statusValue
 local function setStatus(t) if statusValue then statusValue.Text = t end end
 
@@ -92,7 +94,8 @@ local function saveSettings()
         return HttpService:JSONEncode({
             esp = espEnabled, notifications = notificationsEnabled,
             speed = flightSpeed, range = detectionRange,
-            hopTimer = hopTimerValue, theme = TemaAtual
+            hopTimer = hopTimerValue, theme = TemaAtual,
+            webhookUrl = webhookUrl, webhookEnabled = webhookEnabled
         })
     end)
     if ok then pcall(function() writefile(CONFIG_FILE, encoded) end) end
@@ -111,6 +114,8 @@ local function loadSettings()
     flightSpeed = tonumber(d.speed) or 250
     detectionRange = tonumber(d.range) or 35000
     hopTimerValue = math.clamp(tonumber(d.hopTimer) or 15, 5, 60)
+    if type(d.webhookUrl) == "string" then webhookUrl = d.webhookUrl end
+    if d.webhookEnabled ~= nil then webhookEnabled = d.webhookEnabled end
     if d.theme and Temas[d.theme] then TemaAtual = d.theme; C = Temas[TemaAtual] end
 end
 loadSettings()
@@ -186,6 +191,18 @@ local flightTarget = make("Part", {
 -- ==========================================
 local gui = make("ScreenGui", {Name = GUI_NAME, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, IgnoreGuiInset = true}, parentGui)
 
+-- ==========================================
+-- SPLASH (TELA DE CARREGAMENTO)
+-- ==========================================
+local Splash = {}
+Splash.frame = make("Frame", {Name = "Splash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 7, 14), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Active = true}, gui)
+Splash.title = make("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -14), Size = UDim2.fromOffset(300, 50), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "TH Hub", TextColor3 = WHITE, TextSize = 36, TextTransparency = 1, ZIndex = 101}, Splash.frame)
+Splash.track = make("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 22), Size = UDim2.fromOffset(180, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 101}, Splash.frame)
+corner(Splash.track, 1)
+Splash.fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 102}, Splash.track)
+corner(Splash.fill, 1)
+Splash.status = make("TextLabel", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(300, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "", TextColor3 = WHITE, TextSize = 10, TextTransparency = 1, ZIndex = 101}, Splash.frame)
+
 local WIN_W, WIN_H = 520, 320
 local main = make("CanvasGroup", {
     Name = "MainWindow", AnchorPoint = Vector2.new(0.5, 0.5),
@@ -233,7 +250,7 @@ bind(sideLine, "BackgroundColor3", "BORDER")
 
 -- Sidebar
 local sidebar = make("Frame", {Name = "Sidebar", Position = UDim2.fromOffset(0, 57), Size = UDim2.new(0, 140, 1, -57), BackgroundTransparency = 1}, main)
-local nav = make("Frame", {Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1}, sidebar)
+local nav = make("ScrollingFrame", {Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
 make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
 make("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6)}, nav)
 
@@ -272,7 +289,7 @@ local function createPage()
     return page
 end
 
-local pageFruit, pageHop, pageJob, pageTheme = createPage(), createPage(), createPage(), createPage()
+local pageFruit, pageHop, pageJob, pageWebhook, pageTheme = createPage(), createPage(), createPage(), createPage(), createPage()
 
 local tabs, currentTab = {}, 1
 local function paintTabs(instant)
@@ -320,6 +337,7 @@ navLabel("FRUIT NOTIFIER")
 createTab("🍎", "Fruits", pageFruit)
 createTab("🔁", "Hop Settings", pageHop)
 createTab("🆔", "Job ID", pageJob)
+createTab("📨", "Webhook", pageWebhook)
 navLabel("HUB")
 createTab("🎨", "Temas", pageTheme)
 onTheme(paintTabs)
@@ -393,6 +411,65 @@ local function createInfoCard(parent, glyph, title, desc, value)
     return txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(150, 50), Font = Enum.Font.GothamBold, Text = value, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd}, "ACCENT")
 end
 
+local function createButtonCard(parent, glyph, title, desc, btnText, callback)
+    local card = newCard(parent, 50)
+    iconBox(card, glyph)
+    cardTexts(card, title, desc, 90)
+    local b = make("TextButton", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(64, 26), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = btnText, TextColor3 = WHITE, TextSize = 11, AutoButtonColor = false}, card)
+    bind(b, "BackgroundColor3", "ACCENT")
+    corner(b, 8)
+    connect(b.MouseButton1Click, function() callback(b) end)
+    return b
+end
+
+-- ==========================================
+-- WEBHOOK (DISCORD)
+-- ==========================================
+local function trimStr(x) return (tostring(x or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local function validWebhook(url)
+    if type(url) ~= "string" or url:sub(1, 8) ~= "https://" then return false end
+    return (url:find("discord.com/api/webhooks/", 1, true) or url:find("discordapp.com/api/webhooks/", 1, true)) ~= nil
+end
+
+local function postWebhook(title, desc, fields)
+    if not validWebhook(webhookUrl) then return false, "URL de webhook inválida." end
+    local req = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    if not req then return false, "Seu executor não suporta requests HTTP." end
+    local okEnc, payload = pcall(function()
+        return HttpService:JSONEncode({
+            username = "TH Hub",
+            embeds = {{title = title, description = desc, color = 9133302, fields = fields, footer = {text = "TH Hub"}, timestamp = DateTime.now():ToIsoDate()}}
+        })
+    end)
+    if not okEnc then return false, "Erro ao montar mensagem." end
+    local ok, res = pcall(req, {Url = webhookUrl, Method = "POST", Headers = {["Content-Type"] = "application/json"}, Body = payload})
+    if not ok then return false, "Erro ao enviar." end
+    local code = res and (res.StatusCode or res.status_code)
+    if code and code >= 200 and code < 300 then return true, "Enviado com sucesso!" end
+    return false, "Discord recusou (código " .. tostring(code) .. ")."
+end
+
+local webhookQueue, webhookWorking = {}, false
+function enqueueWebhook(fruitName)
+    if not webhookEnabled or not validWebhook(webhookUrl) or #webhookQueue >= 10 then return end
+    table.insert(webhookQueue, fruitName)
+    if webhookWorking then return end
+    webhookWorking = true
+    task.spawn(function()
+        while running and #webhookQueue > 0 do
+            local name = table.remove(webhookQueue, 1)
+            postWebhook("🍎 Fruta encontrada", "**" .. name .. "**", {
+                {name = "Jogador", value = LocalPlayer.Name, inline = true},
+                {name = "Players", value = #Players:GetPlayers() .. "/" .. Players.MaxPlayers, inline = true},
+                {name = "Job ID", value = "`" .. game.JobId .. "`", inline = false},
+            })
+            task.wait(1.5) -- evita rate limit do Discord
+        end
+        webhookWorking = false
+    end)
+end
+
 -- ==========================================
 -- PÁGINA: FRUITS
 -- ==========================================
@@ -405,6 +482,13 @@ end)
 createToggle(pageFruit, "🔔", "Alertas", "Envia notificação ao encontrar fruta", notificationsEnabled, function(s) notificationsEnabled = s end)
 createToggle(pageFruit, "✈", "Auto Travel", "Voa automaticamente até as frutas", autoTravelEnabled, function(s)
     if s then startAutoTravel() else stopAutoTravel() end
+end)
+
+sectionHeader(pageFruit, "TELEPORTE")
+createButtonCard(pageFruit, "📍", "TP Fruta", "Teleporta até a fruta spawnada", "TP", function(b)
+    local ok = tpNearest()
+    b.Text = ok and "✓" or "—"
+    task.delay(1.2, function() if b.Parent then b.Text = "TP" end end)
 end)
 
 sectionHeader(pageFruit, "CONFIGURAÇÕES")
@@ -588,6 +672,45 @@ connect(copyButton.MouseButton1Click, function()
         jobStatus.Text = game.JobId
         jobStatus.TextColor3 = C.MUTED
     end
+end)
+
+-- ==========================================
+-- PÁGINA: WEBHOOK
+-- ==========================================
+pageTitle(pageWebhook, "Webhook")
+sectionHeader(pageWebhook, "DISCORD")
+local hookCard = newCard(pageWebhook, 42)
+local hookBox = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "https://discord.com/api/webhooks/...", Text = webhookUrl, TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, hookCard)
+bind(hookBox, "TextColor3", "TEXT")
+bind(hookBox, "PlaceholderColor3", "MUTED")
+
+local hookStatus
+createToggle(pageWebhook, "📨", "Enviar alertas", "Manda cada fruta encontrada pro Discord", webhookEnabled, function(s) webhookEnabled = s end)
+local hookTest = accentButton(pageWebhook, "Enviar teste")
+hookStatus = txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 18), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
+txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.Gotham, Text = "A URL fica salva no arquivo de config. Não compartilhe com ninguém.", TextSize = 9, TextWrapped = true, LayoutOrder = O()}, "MUTED")
+
+connect(hookBox.FocusLost, function()
+    webhookUrl = trimStr(hookBox.Text)
+    hookBox.Text = webhookUrl
+    saveSettings()
+    if webhookUrl ~= "" and not validWebhook(webhookUrl) then
+        hookStatus.Text = "URL inválida (use um webhook do Discord)."
+        hookStatus.TextColor3 = RED
+    else
+        hookStatus.Text = ""
+    end
+end)
+connect(hookTest.MouseButton1Click, function()
+    webhookUrl = trimStr(hookBox.Text)
+    hookStatus.Text = "Enviando..."
+    hookStatus.TextColor3 = C.ACCENT
+    task.spawn(function()
+        local ok, msg = postWebhook("✅ Teste do TH Hub", "Webhook configurado com sucesso!", nil)
+        hookStatus.Text = msg
+        hookStatus.TextColor3 = ok and C.ACCENT or RED
+        if ok then saveSettings() end
+    end)
 end)
 
 -- ==========================================
@@ -824,12 +947,16 @@ local function addListEntry(object)
     if knownFruits[object] then return end
     knownFruits[object] = true
     local entry = newCard(fruitList, 30)
-    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11}, "TEXT")
+    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -66, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+    local tpBtn = make("TextButton", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(40, 20), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 0.15, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "TP", TextColor3 = WHITE, TextSize = 10, AutoButtonColor = false}, entry)
+    corner(tpBtn, 6)
+    tpBtn.MouseButton1Click:Connect(function() tpToFruit(object) end)
     entries[object] = entry
     applyFilter()
     updateCount()
     pulseIsland()
     notifyFruit(object.Name)
+    enqueueWebhook(object.Name)
 end
 
 function scanAll()
@@ -853,22 +980,41 @@ end
 
 local visited = setmetatable({}, {__mode = "k"}) -- frutas já visitadas (ignoradas por um tempo)
 
-local function getNearestFruit()
+local function getNearestFruit(any)
     local character = LocalPlayer.Character
     local pRoot = character and character:FindFirstChild("HumanoidRootPart")
     if not pRoot then return nil end
     local nearest, nearestDist = nil, math.huge
     local now = os.clock()
     for _, object in ipairs(Workspace:GetChildren()) do
-        if isFruit(object) and not (visited[object] and visited[object] > now) then
+        if isFruit(object) and (any or not (visited[object] and visited[object] > now)) then
             local root = getRoot(object)
             if root and root:IsA("BasePart") then
                 local d = (pRoot.Position - root.Position).Magnitude
-                if d <= detectionRange and d < nearestDist then nearest, nearestDist = object, d end
+                if (any or d <= detectionRange) and d < nearestDist then nearest, nearestDist = object, d end
             end
         end
     end
     return nearest
+end
+
+-- TP direto (ignora o alcance)
+function tpToFruit(object)
+    local character = LocalPlayer.Character
+    local pRoot = character and character:FindFirstChild("HumanoidRootPart")
+    local tRoot = object and getRoot(object)
+    if not pRoot or not tRoot then return false end
+    pRoot.CFrame = CFrame.new(tRoot.Position + Vector3.new(0, 3, 0))
+    pRoot.AssemblyLinearVelocity = Vector3.zero
+    pRoot.AssemblyAngularVelocity = Vector3.zero
+    setStatus("TP: " .. object.Name)
+    return true
+end
+
+function tpNearest()
+    local target = getNearestFruit(true)
+    if not target then return false end
+    return tpToFruit(target), target.Name
 end
 
 -- Voo em velocidade constante, seguindo a posição REAL da fruta a cada frame
@@ -970,6 +1116,40 @@ setTab(1, true)
 scanAll()
 updateCount()
 
-tw(blur, TweenInfo.new(0.5), {Size = 10})
-tw(main, TI_OUT, {GroupTransparency = 0})
-tw(mainScale, TI_OUT, {Scale = 1})
+task.spawn(function()
+    local fadeIn = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    tw(blur, TweenInfo.new(0.6), {Size = 24})
+    tw(Splash.frame, fadeIn, {BackgroundTransparency = 0.35})
+    tw(Splash.title, fadeIn, {TextTransparency = 0})
+    tw(Splash.track, fadeIn, {BackgroundTransparency = 0.85})
+    tw(Splash.fill, fadeIn, {BackgroundTransparency = 0})
+    task.wait(0.6)
+
+    local steps = {
+        {0.25, "Iniciando..."},
+        {0.55, "Carregando módulos"},
+        {0.82, "Processando configurações"},
+        {1, "Preparando interface"},
+    }
+    for _, st in ipairs(steps) do
+        if not running then return end
+        Splash.status.Text = st[2]
+        tw(Splash.status, TweenInfo.new(0.25), {TextTransparency = 0.7})
+        tw(Splash.fill, TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.fromScale(st[1], 1)})
+        task.wait(0.6)
+    end
+    task.wait(0.15)
+    if not running then return end
+
+    local fadeOut = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+    tw(Splash.frame, fadeOut, {BackgroundTransparency = 1})
+    tw(Splash.title, fadeOut, {TextTransparency = 1})
+    tw(Splash.track, fadeOut, {BackgroundTransparency = 1})
+    tw(Splash.fill, fadeOut, {BackgroundTransparency = 1})
+    tw(Splash.status, fadeOut, {TextTransparency = 1})
+    tw(blur, TweenInfo.new(0.5), {Size = 10})
+    tw(main, TI_OUT, {GroupTransparency = 0})
+    tw(mainScale, TI_OUT, {Scale = 1})
+    task.wait(0.6)
+    Splash.frame:Destroy()
+end)
