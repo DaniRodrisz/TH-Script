@@ -1,23 +1,20 @@
-return(function(B7E3g, ...)
-local 8iu51Z = {"eSIPzL17FwOcV6";"NhW49eHymK";"px4AM";"567c9EBFcciU2J";"NL52xD2";"D6JVFm9lCM73r";"7zU8XhnjF9BbW0";"Gmc58o";"llvIB"}
-local jQR6Vsce = function(...)
 -- Mars Hub (V16 - by Dax)
 -- Interface estilo Moon Hub, animações suaves e Dynamic Island sem bugs
 
-local Players = game:GetService(loadstring(base64decode("UGxheWVycw=="))())
-local CoreGui = game:GetService(loadstring(base64decode("Q29yZUd1aQ=="))())
-local StarterGui = game:GetService(loadstring(base64decode("U3RhcnRlckd1aQ=="))())
-local UserInputService = game:GetService(loadstring(base64decode("VXNlcklucHV0U2VydmljZQ=="))())
-local RunService = game:GetService(loadstring(base64decode("UnVuU2VydmljZQ=="))())
-local TweenService = game:GetService(loadstring(base64decode("VHdlZW5TZXJ2aWNl"))())
-local Workspace = game:GetService(loadstring(base64decode("V29ya3NwYWNl"))())
-local TeleportService = game:GetService(loadstring(base64decode("VGVsZXBvcnRTZXJ2aWNl"))())
-local Lighting = game:GetService(loadstring(base64decode("TGlnaHRpbmc="))())
-local HttpService = game:GetService(loadstring(base64decode("SHR0cFNlcnZpY2U="))())
-local TextService = game:GetService(loadstring(base64decode("VGV4dFNlcnZpY2U="))())
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local TeleportService = game:GetService("TeleportService")
+local Lighting = game:GetService("Lighting")
+local HttpService = game:GetService("HttpService")
+local TextService = game:GetService("TextService")
 
 local LocalPlayer = Players.LocalPlayer
-local GUI_NAME = loadstring(base64decode("TWFyc19IdWJfVjE2"))()
+local GUI_NAME = "Mars_Hub_V16"
 
 -- ==========================================
 -- TEMAS
@@ -61,7 +58,7 @@ local Temas = {
     }
 }
 
-local TemaAtual = loadstring(base64decode("UGFkcmFv"))()
+local TemaAtual = "Padrao"
 local C = Temas[TemaAtual]
 
 -- ==========================================
@@ -79,7 +76,7 @@ local autoHopEnabled = false
 local hopTimerValue = 15
 local hopToken = 0
 local isHopping = false
-local webhookUrl = loadstring(base64decode(""))()
+local webhookUrl = ""
 local webhookEnabled = false
 
 -- funções declaradas antes para os callbacks da UI
@@ -90,7 +87,7 @@ local function setStatus(t) if statusValue then statusValue.Text = t end end
 -- ==========================================
 -- SALVAR / CARREGAR
 -- ==========================================
-local CONFIG_FILE = loadstring(base64decode("TWFyc0h1Yl9Db25maWcuanNvbg=="))()
+local CONFIG_FILE = "MarsHub_Config.json"
 local function saveSettings()
     if not writefile then return end
     local ok, encoded = pcall(function()
@@ -111,13 +108,13 @@ local function loadSettings()
     local ok, content = pcall(readfile, CONFIG_FILE)
     if not ok or not content then return end
     local okDec, d = pcall(function() return HttpService:JSONDecode(content) end)
-    if not okDec or type(d) ~= loadstring(base64decode("dGFibGU="))() then return end
+    if not okDec or type(d) ~= "table" then return end
     if d.esp ~= nil then espEnabled = d.esp end
     if d.notifications ~= nil then notificationsEnabled = d.notifications end
     flightSpeed = tonumber(d.speed) or 250
     detectionRange = tonumber(d.range) or 35000
     hopTimerValue = math.clamp(tonumber(d.hopTimer) or 15, 5, 60)
-    if type(d.webhookUrl) == loadstring(base64decode("c3RyaW5n"))() then webhookUrl = d.webhookUrl end
+    if type(d.webhookUrl) == "string" then webhookUrl = d.webhookUrl end
     if d.webhookEnabled ~= nil then webhookEnabled = d.webhookEnabled end
     if d.theme and Temas[d.theme] then TemaAtual = d.theme; C = Temas[TemaAtual] end
 end
@@ -165,13 +162,13 @@ end
 local ord = 0
 local function O() ord = ord + 1; return ord end
 
-local function corner(parent, r) return make(loadstring(base64decode("VUlDb3JuZXI="))(), {CornerRadius = UDim.new(0, r)}, parent) end
+local function corner(parent, r) return make("UICorner", {CornerRadius = UDim.new(0, r)}, parent) end
 
 local function txt(parent, props, key)
     props.BackgroundTransparency = 1
     if props.TextXAlignment == nil then props.TextXAlignment = Enum.TextXAlignment.Left end
-    local l = make(loadstring(base64decode("VGV4dExhYmVs"))(), props, parent)
-    if key then bind(l, loadstring(base64decode("VGV4dENvbG9yMw=="))(), key) end
+    local l = make("TextLabel", props, parent)
+    if key then bind(l, "TextColor3", key) end
     return l
 end
 
@@ -180,96 +177,96 @@ local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 90, 90)
 local QUINT_OUT = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
-local blur = Instance.new(loadstring(base64decode("Qmx1ckVmZmVjdA=="))())
+local blur = Instance.new("BlurEffect")
 blur.Size = 0
 blur.Parent = Lighting
 
-local flightTarget = make(loadstring(base64decode("UGFydA=="))(), {
-    Name = loadstring(base64decode("TWFyc19GbGlnaHRUYXJnZXQ="))(), Size = Vector3.new(1, 1, 1), Anchored = true,
+local flightTarget = make("Part", {
+    Name = "Mars_FlightTarget", Size = Vector3.new(1, 1, 1), Anchored = true,
     CanCollide = false, CanTouch = false, Transparency = 1
 }, Workspace)
 
 -- ==========================================
 -- JANELA PRINCIPAL
 -- ==========================================
-local gui = make(loadstring(base64decode("U2NyZWVuR3Vp"))(), {Name = GUI_NAME, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, IgnoreGuiInset = true}, parentGui)
+local gui = make("ScreenGui", {Name = GUI_NAME, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, IgnoreGuiInset = true}, parentGui)
 
 -- ==========================================
 -- SPLASH (TELA DE CARREGAMENTO)
 -- ==========================================
 local Splash = {}
-Splash.frame = make(loadstring(base64decode("RnJhbWU="))(), {Name = loadstring(base64decode("U3BsYXNo"))(), Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 7, 14), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Active = true}, gui)
-Splash.title = make(loadstring(base64decode("VGV4dExhYmVs"))(), {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -14), Size = UDim2.fromOffset(300, 50), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = loadstring(base64decode("TWFycyBIdWI="))(), TextColor3 = WHITE, TextSize = 36, TextTransparency = 1, ZIndex = 101}, Splash.frame)
-Splash.track = make(loadstring(base64decode("RnJhbWU="))(), {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 22), Size = UDim2.fromOffset(180, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 101}, Splash.frame)
+Splash.frame = make("Frame", {Name = "Splash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 7, 14), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Active = true}, gui)
+Splash.title = make("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -14), Size = UDim2.fromOffset(300, 50), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "Mars Hub", TextColor3 = WHITE, TextSize = 36, TextTransparency = 1, ZIndex = 101}, Splash.frame)
+Splash.track = make("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 22), Size = UDim2.fromOffset(180, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 101}, Splash.frame)
 corner(Splash.track, 1)
-Splash.fill = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 102}, Splash.track)
+Splash.fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 102}, Splash.track)
 corner(Splash.fill, 1)
-Splash.status = make(loadstring(base64decode("VGV4dExhYmVs"))(), {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(300, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = loadstring(base64decode(""))(), TextColor3 = WHITE, TextSize = 10, TextTransparency = 1, ZIndex = 101}, Splash.frame)
+Splash.status = make("TextLabel", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(300, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "", TextColor3 = WHITE, TextSize = 10, TextTransparency = 1, ZIndex = 101}, Splash.frame)
 
 local WIN_W, WIN_H = 520, 320
-local main = make(loadstring(base64decode("Q2FudmFzR3JvdXA="))(), {
-    Name = loadstring(base64decode("TWFpbldpbmRvdw=="))(), AnchorPoint = Vector2.new(0.5, 0.5),
+local main = make("CanvasGroup", {
+    Name = "MainWindow", AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(WIN_W, WIN_H),
     BackgroundTransparency = C.Transparencia, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 5
 }, gui)
-bind(main, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("R0xBU1NfQkc="))())
+bind(main, "BackgroundColor3", "GLASS_BG")
 corner(main, 14)
-bind(make(loadstring(base64decode("VUlTdHJva2U="))(), {Transparency = 0.85, Thickness = 1}, main), loadstring(base64decode("Q29sb3I="))(), loadstring(base64decode("Qk9SREVS"))())
-local mainScale = make(loadstring(base64decode("VUlTY2FsZQ=="))(), {Scale = 0.88}, main)
+bind(make("UIStroke", {Transparency = 0.85, Thickness = 1}, main), "Color", "BORDER")
+local mainScale = make("UIScale", {Scale = 0.88}, main)
 
 -- Topbar
-local topbar = make(loadstring(base64decode("RnJhbWU="))(), {Name = loadstring(base64decode("VG9wYmFy"))(), Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, main)
-local logo = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(36, 36), BorderSizePixel = 0}, topbar)
-bind(logo, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+local topbar = make("Frame", {Name = "Topbar", Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, main)
+local logo = make("Frame", {Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(36, 36), BorderSizePixel = 0}, topbar)
+bind(logo, "BackgroundColor3", "ACCENT")
 corner(logo, 10)
-make(loadstring(base64decode("VUlHcmFkaWVudA=="))(), {Color = ColorSequence.new(WHITE, Color3.fromRGB(165, 165, 165)), Rotation = 45}, logo)
-make(loadstring(base64decode("VGV4dExhYmVs"))(), {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = loadstring(base64decode("TQ=="))(), TextColor3 = WHITE, TextSize = 16}, logo)
-txt(topbar, {Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(120, 18), Font = Enum.Font.GothamBold, Text = loadstring(base64decode("TWFycyBIdWI="))(), TextSize = 14}, loadstring(base64decode("VEVYVA=="))())
-txt(topbar, {Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(120, 14), Font = Enum.Font.GothamSemibold, Text = loadstring(base64decode("W0ZydWl0IE5vdGlmaWVyXQ=="))(), TextSize = 10}, loadstring(base64decode("TVVURUQ="))())
+make("UIGradient", {Color = ColorSequence.new(WHITE, Color3.fromRGB(165, 165, 165)), Rotation = 45}, logo)
+make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "M", TextColor3 = WHITE, TextSize = 16}, logo)
+txt(topbar, {Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(120, 18), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
+txt(topbar, {Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(120, 14), Font = Enum.Font.GothamSemibold, Text = "[Fruit Notifier]", TextSize = 10}, "MUTED")
 
-local searchFrame = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.new(0, 190, 0.5, -14), Size = UDim2.fromOffset(200, 28), BackgroundTransparency = 0.4, BorderSizePixel = 0}, topbar)
-bind(searchFrame, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("R0xBU1NfQkdfMg=="))())
+local searchFrame = make("Frame", {Position = UDim2.new(0, 190, 0.5, -14), Size = UDim2.fromOffset(200, 28), BackgroundTransparency = 0.4, BorderSizePixel = 0}, topbar)
+bind(searchFrame, "BackgroundColor3", "GLASS_BG_2")
 corner(searchFrame, 14)
-bind(make(loadstring(base64decode("VUlTdHJva2U="))(), {Transparency = 0.9, Thickness = 1}, searchFrame), loadstring(base64decode("Q29sb3I="))(), loadstring(base64decode("Qk9SREVS"))())
-txt(searchFrame, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(16, 28), Font = Enum.Font.Gotham, Text = loadstring(base64decode("8J+UjQ=="))(), TextSize = 11}, loadstring(base64decode("TVVURUQ="))())
-local searchBox = make(loadstring(base64decode("VGV4dEJveA=="))(), {Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -38, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = loadstring(base64decode("U2VhcmNoLi4u"))(), Text = loadstring(base64decode(""))(), TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, searchFrame)
-bind(searchBox, loadstring(base64decode("VGV4dENvbG9yMw=="))(), loadstring(base64decode("VEVYVA=="))())
-bind(searchBox, loadstring(base64decode("UGxhY2Vob2xkZXJDb2xvcjM="))(), loadstring(base64decode("TVVURUQ="))())
+bind(make("UIStroke", {Transparency = 0.9, Thickness = 1}, searchFrame), "Color", "BORDER")
+txt(searchFrame, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(16, 28), Font = Enum.Font.Gotham, Text = "🔍", TextSize = 11}, "MUTED")
+local searchBox = make("TextBox", {Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -38, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Search...", Text = "", TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, searchFrame)
+bind(searchBox, "TextColor3", "TEXT")
+bind(searchBox, "PlaceholderColor3", "MUTED")
 
-local minimizeButton = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Position = UDim2.new(1, -62, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = loadstring(base64decode("4oCU"))(), TextSize = 14, AutoButtonColor = false}, topbar)
-bind(minimizeButton, loadstring(base64decode("VGV4dENvbG9yMw=="))(), loadstring(base64decode("TVVURUQ="))())
-local closeButton = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Position = UDim2.new(1, -34, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = loadstring(base64decode("w5c="))(), TextSize = 20, AutoButtonColor = false}, topbar)
-bind(closeButton, loadstring(base64decode("VGV4dENvbG9yMw=="))(), loadstring(base64decode("TVVURUQ="))())
+local minimizeButton = make("TextButton", {Position = UDim2.new(1, -62, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "—", TextSize = 14, AutoButtonColor = false}, topbar)
+bind(minimizeButton, "TextColor3", "MUTED")
+local closeButton = make("TextButton", {Position = UDim2.new(1, -34, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextSize = 20, AutoButtonColor = false}, topbar)
+bind(closeButton, "TextColor3", "MUTED")
 
 for _, b in ipairs({minimizeButton, closeButton}) do
     connect(b.MouseEnter, function() tw(b, TweenInfo.new(0.15), {TextColor3 = (b == closeButton) and RED or C.TEXT}) end)
     connect(b.MouseLeave, function() tw(b, TweenInfo.new(0.15), {TextColor3 = C.MUTED}) end)
 end
 
-local topLine = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, main)
-bind(topLine, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("Qk9SREVS"))())
-local sideLine = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.fromOffset(140, 57), Size = UDim2.new(0, 1, 1, -57), BackgroundTransparency = 0.94, BorderSizePixel = 0}, main)
-bind(sideLine, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("Qk9SREVS"))())
+local topLine = make("Frame", {Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, main)
+bind(topLine, "BackgroundColor3", "BORDER")
+local sideLine = make("Frame", {Position = UDim2.fromOffset(140, 57), Size = UDim2.new(0, 1, 1, -57), BackgroundTransparency = 0.94, BorderSizePixel = 0}, main)
+bind(sideLine, "BackgroundColor3", "BORDER")
 
 -- Sidebar
-local sidebar = make(loadstring(base64decode("RnJhbWU="))(), {Name = loadstring(base64decode("U2lkZWJhcg=="))(), Position = UDim2.fromOffset(0, 57), Size = UDim2.new(0, 140, 1, -57), BackgroundTransparency = 1}, main)
-local nav = make(loadstring(base64decode("U2Nyb2xsaW5nRnJhbWU="))(), {Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
-make(loadstring(base64decode("VUlMaXN0TGF5b3V0"))(), {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
-make(loadstring(base64decode("VUlQYWRkaW5n"))(), {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6)}, nav)
+local sidebar = make("Frame", {Name = "Sidebar", Position = UDim2.fromOffset(0, 57), Size = UDim2.new(0, 140, 1, -57), BackgroundTransparency = 1}, main)
+local nav = make("ScrollingFrame", {Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
+make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
+make("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6)}, nav)
 
 local function navLabel(text)
-    txt(nav, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold, Text = text, TextSize = 9, LayoutOrder = O()}, loadstring(base64decode("QUNDRU5U"))())
+    txt(nav, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold, Text = text, TextSize = 9, LayoutOrder = O()}, "ACCENT")
 end
 
 -- Perfil
-local profile = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.new(0, 8, 1, -52), Size = UDim2.new(1, -16, 0, 44), BackgroundTransparency = 0.4, BorderSizePixel = 0}, sidebar)
-bind(profile, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("R0xBU1NfQkdfMg=="))())
+local profile = make("Frame", {Position = UDim2.new(0, 8, 1, -52), Size = UDim2.new(1, -16, 0, 44), BackgroundTransparency = 0.4, BorderSizePixel = 0}, sidebar)
+bind(profile, "BackgroundColor3", "GLASS_BG_2")
 corner(profile, 10)
-local avatar = make(loadstring(base64decode("SW1hZ2VMYWJlbA=="))(), {Position = UDim2.fromOffset(7, 7), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 0.5, BorderSizePixel = 0, Image = loadstring(base64decode(""))()}, profile)
-bind(avatar, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+local avatar = make("ImageLabel", {Position = UDim2.fromOffset(7, 7), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 0.5, BorderSizePixel = 0, Image = ""}, profile)
+bind(avatar, "BackgroundColor3", "ACCENT")
 corner(avatar, 15)
-txt(profile, {Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -48, 0, 16), Font = Enum.Font.GothamBold, Text = LocalPlayer.DisplayName, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, loadstring(base64decode("VEVYVA=="))())
-txt(profile, {Position = UDim2.fromOffset(44, 23), Size = UDim2.new(1, -48, 0, 14), Font = Enum.Font.Gotham, Text = loadstring(base64decode("T25saW5l"))(), TextSize = 9}, loadstring(base64decode("TVVURUQ="))())
+txt(profile, {Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -48, 0, 16), Font = Enum.Font.GothamBold, Text = LocalPlayer.DisplayName, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+txt(profile, {Position = UDim2.fromOffset(44, 23), Size = UDim2.new(1, -48, 0, 14), Font = Enum.Font.Gotham, Text = "Online", TextSize = 9}, "MUTED")
 task.spawn(function()
     local ok, img = pcall(function()
         return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
@@ -281,14 +278,14 @@ end)
 -- PÁGINAS E ABAS
 -- ==========================================
 local function createPage()
-    local page = make(loadstring(base64decode("U2Nyb2xsaW5nRnJhbWU="))(), {
+    local page = make("ScrollingFrame", {
         Position = UDim2.fromOffset(141, 57), Size = UDim2.new(1, -141, 1, -57),
         BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
         CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false
     }, main)
-    bind(page, loadstring(base64decode("U2Nyb2xsQmFySW1hZ2VDb2xvcjM="))(), loadstring(base64decode("QUNDRU5U"))())
-    make(loadstring(base64decode("VUlMaXN0TGF5b3V0"))(), {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, page)
-    make(loadstring(base64decode("VUlQYWRkaW5n"))(), {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14)}, page)
+    bind(page, "ScrollBarImageColor3", "ACCENT")
+    make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, page)
+    make("UIPadding", {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14)}, page)
     return page
 end
 
@@ -326,9 +323,9 @@ end
 
 local function createTab(icon, text, page)
     local idx = #tabs + 1
-    local btn = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = loadstring(base64decode(""))(), AutoButtonColor = false, LayoutOrder = O()}, nav)
+    local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = O()}, nav)
     corner(btn, 8)
-    local bar = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.new(0, 0, 0.5, -8), Size = UDim2.fromOffset(3, 16), BorderSizePixel = 0, BackgroundTransparency = 1}, btn)
+    local bar = make("Frame", {Position = UDim2.new(0, 0, 0.5, -8), Size = UDim2.fromOffset(3, 16), BorderSizePixel = 0, BackgroundTransparency = 1}, btn)
     corner(bar, 2)
     local ic = txt(btn, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(22, 30), Font = Enum.Font.Gotham, Text = icon, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center}, nil)
     local lb = txt(btn, {Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -40, 1, 0), Font = Enum.Font.GothamSemibold, Text = text, TextSize = 12}, nil)
@@ -336,62 +333,62 @@ local function createTab(icon, text, page)
     connect(btn.MouseButton1Click, function() setTab(idx, false) end)
 end
 
-navLabel(loadstring(base64decode("R0VSQUw="))())
-createTab(loadstring(base64decode("4oS5"))(), loadstring(base64decode("SW5mbw=="))(), pageInfo)
-navLabel(loadstring(base64decode("RlJVSVQgTk9USUZJRVI="))())
-createTab(loadstring(base64decode("8J+Njg=="))(), loadstring(base64decode("RnJ1aXRz"))(), pageFruit)
-createTab(loadstring(base64decode("8J+UgQ=="))(), loadstring(base64decode("SG9wIFNldHRpbmdz"))(), pageHop)
-createTab(loadstring(base64decode("8J+GlA=="))(), loadstring(base64decode("Sm9iIElE"))(), pageJob)
-createTab(loadstring(base64decode("8J+TqA=="))(), loadstring(base64decode("V2ViaG9vaw=="))(), pageWebhook)
-navLabel(loadstring(base64decode("SFVC"))())
-createTab(loadstring(base64decode("8J+OqA=="))(), loadstring(base64decode("VGVtYXM="))(), pageTheme)
+navLabel("GERAL")
+createTab("ℹ", "Info", pageInfo)
+navLabel("FRUIT NOTIFIER")
+createTab("🍎", "Fruits", pageFruit)
+createTab("🔁", "Hop Settings", pageHop)
+createTab("🆔", "Job ID", pageJob)
+createTab("📨", "Webhook", pageWebhook)
+navLabel("HUB")
+createTab("🎨", "Temas", pageTheme)
 onTheme(paintTabs)
 
 -- ==========================================
 -- COMPONENTES
 -- ==========================================
 local function pageTitle(parent, text)
-    txt(parent, {Size = UDim2.new(1, 0, 0, 30), Font = Enum.Font.GothamBold, Text = text, TextSize = 18, LayoutOrder = O()}, loadstring(base64decode("VEVYVA=="))())
+    txt(parent, {Size = UDim2.new(1, 0, 0, 30), Font = Enum.Font.GothamBold, Text = text, TextSize = 18, LayoutOrder = O()}, "TEXT")
 end
 
 local function sectionHeader(parent, text)
-    local f = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = O()}, parent)
-    local bar = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.fromOffset(3, 12), Position = UDim2.fromOffset(0, 3), BorderSizePixel = 0}, f)
-    bind(bar, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+    local f = make("Frame", {Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = O()}, parent)
+    local bar = make("Frame", {Size = UDim2.fromOffset(3, 12), Position = UDim2.fromOffset(0, 3), BorderSizePixel = 0}, f)
+    bind(bar, "BackgroundColor3", "ACCENT")
     corner(bar, 2)
     local w = TextService:GetTextSize(text, 10, Enum.Font.GothamBold, Vector2.new(400, 20)).X
-    txt(f, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(w + 4, 18), Font = Enum.Font.GothamBold, Text = text, TextSize = 10}, loadstring(base64decode("VEVYVA=="))())
-    local line = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.new(0, w + 22, 0, 9), Size = UDim2.new(1, -(w + 22), 0, 1), BackgroundTransparency = 0.9, BorderSizePixel = 0}, f)
-    bind(line, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("Qk9SREVS"))())
+    txt(f, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(w + 4, 18), Font = Enum.Font.GothamBold, Text = text, TextSize = 10}, "TEXT")
+    local line = make("Frame", {Position = UDim2.new(0, w + 22, 0, 9), Size = UDim2.new(1, -(w + 22), 0, 1), BackgroundTransparency = 0.9, BorderSizePixel = 0}, f)
+    bind(line, "BackgroundColor3", "BORDER")
 end
 
 local function newCard(parent, height)
-    local f = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 0.35, BorderSizePixel = 0, LayoutOrder = O()}, parent)
-    bind(f, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("R0xBU1NfQkdfMg=="))())
+    local f = make("Frame", {Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 0.35, BorderSizePixel = 0, LayoutOrder = O()}, parent)
+    bind(f, "BackgroundColor3", "GLASS_BG_2")
     corner(f, 10)
-    bind(make(loadstring(base64decode("VUlTdHJva2U="))(), {Transparency = 0.9, Thickness = 1}, f), loadstring(base64decode("Q29sb3I="))(), loadstring(base64decode("Qk9SREVS"))())
+    bind(make("UIStroke", {Transparency = 0.9, Thickness = 1}, f), "Color", "BORDER")
     return f
 end
 
 local function iconBox(card, glyph)
-    local box = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.new(0, 10, 0.5, -16), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 0.82, BorderSizePixel = 0}, card)
-    bind(box, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+    local box = make("Frame", {Position = UDim2.new(0, 10, 0.5, -16), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 0.82, BorderSizePixel = 0}, card)
+    bind(box, "BackgroundColor3", "ACCENT")
     corner(box, 8)
-    txt(box, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.Gotham, Text = glyph, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center}, loadstring(base64decode("QUNDRU5U"))())
+    txt(box, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.Gotham, Text = glyph, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center}, "ACCENT")
 end
 
 local function cardTexts(card, title, desc, rightReserve)
-    txt(card, {Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -(52 + rightReserve), 0, 16), Font = Enum.Font.GothamBold, Text = title, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd}, loadstring(base64decode("VEVYVA=="))())
-    txt(card, {Position = UDim2.fromOffset(52, 27), Size = UDim2.new(1, -(52 + rightReserve), 0, 14), Font = Enum.Font.Gotham, Text = desc, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd}, loadstring(base64decode("TVVURUQ="))())
+    txt(card, {Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -(52 + rightReserve), 0, 16), Font = Enum.Font.GothamBold, Text = title, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+    txt(card, {Position = UDim2.fromOffset(52, 27), Size = UDim2.new(1, -(52 + rightReserve), 0, 14), Font = Enum.Font.Gotham, Text = desc, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd}, "MUTED")
 end
 
 local function createToggle(parent, glyph, title, desc, initial, callback)
     local card = newCard(parent, 50)
     iconBox(card, glyph)
     cardTexts(card, title, desc, 64)
-    local bg = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.new(1, -54, 0.5, -11), Size = UDim2.fromOffset(42, 22), BorderSizePixel = 0}, card)
+    local bg = make("Frame", {Position = UDim2.new(1, -54, 0.5, -11), Size = UDim2.fromOffset(42, 22), BorderSizePixel = 0}, card)
     corner(bg, 11)
-    local dot = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.fromOffset(16, 16), BackgroundColor3 = WHITE, BorderSizePixel = 0}, bg)
+    local dot = make("Frame", {Size = UDim2.fromOffset(16, 16), BackgroundColor3 = WHITE, BorderSizePixel = 0}, bg)
     corner(dot, 8)
     local state = initial
     local function paint(instant)
@@ -400,7 +397,7 @@ local function createToggle(parent, glyph, title, desc, initial, callback)
         tw(dot, info, {Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)})
     end
     onTheme(paint)
-    local click = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = loadstring(base64decode(""))(), ZIndex = 3}, card)
+    local click = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, card)
     connect(click.MouseButton1Click, function()
         state = not state
         paint(false)
@@ -413,15 +410,15 @@ local function createInfoCard(parent, glyph, title, desc, value)
     local card = newCard(parent, 50)
     iconBox(card, glyph)
     cardTexts(card, title, desc, 160)
-    return txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(150, 50), Font = Enum.Font.GothamBold, Text = value, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd}, loadstring(base64decode("QUNDRU5U"))())
+    return txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(150, 50), Font = Enum.Font.GothamBold, Text = value, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd}, "ACCENT")
 end
 
 local function textCard(parent, text)
     local card = newCard(parent, 0)
     card.AutomaticSize = Enum.AutomaticSize.Y
     card.Size = UDim2.new(1, 0, 0, 0)
-    make(loadstring(base64decode("VUlQYWRkaW5n"))(), {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10)}, card)
-    txt(card, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Font = Enum.Font.Gotham, Text = text, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, RichText = true}, loadstring(base64decode("VEVYVA=="))())
+    make("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10)}, card)
+    txt(card, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Font = Enum.Font.Gotham, Text = text, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, RichText = true}, "TEXT")
     return card
 end
 
@@ -429,8 +426,8 @@ local function createButtonCard(parent, glyph, title, desc, btnText, callback)
     local card = newCard(parent, 50)
     iconBox(card, glyph)
     cardTexts(card, title, desc, 90)
-    local b = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(64, 26), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = btnText, TextColor3 = WHITE, TextSize = 11, AutoButtonColor = false}, card)
-    bind(b, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+    local b = make("TextButton", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(64, 26), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = btnText, TextColor3 = WHITE, TextSize = 11, AutoButtonColor = false}, card)
+    bind(b, "BackgroundColor3", "ACCENT")
     corner(b, 8)
     connect(b.MouseButton1Click, function() callback(b) end)
     return b
@@ -439,29 +436,29 @@ end
 -- ==========================================
 -- WEBHOOK (DISCORD)
 -- ==========================================
-local function trimStr(x) return (tostring(x or loadstring(base64decode(""))()):gsub(loadstring(base64decode("XiVzKw=="))(), loadstring(base64decode(""))()):gsub(loadstring(base64decode("JXMrJA=="))(), loadstring(base64decode(""))())) end
+local function trimStr(x) return (tostring(x or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 
 local function validWebhook(url)
-    if type(url) ~= loadstring(base64decode("c3RyaW5n"))() or url:sub(1, 8) ~= loadstring(base64decode("aHR0cHM6Ly8="))() then return false end
-    return (url:find(loadstring(base64decode("ZGlzY29yZC5jb20vYXBpL3dlYmhvb2tzLw=="))(), 1, true) or url:find(loadstring(base64decode("ZGlzY29yZGFwcC5jb20vYXBpL3dlYmhvb2tzLw=="))(), 1, true)) ~= nil
+    if type(url) ~= "string" or url:sub(1, 8) ~= "https://" then return false end
+    return (url:find("discord.com/api/webhooks/", 1, true) or url:find("discordapp.com/api/webhooks/", 1, true)) ~= nil
 end
 
 local function postWebhook(title, desc, fields)
-    if not validWebhook(webhookUrl) then return false, loadstring(base64decode("VVJMIGRlIHdlYmhvb2sgaW52w6FsaWRhLg=="))() end
+    if not validWebhook(webhookUrl) then return false, "URL de webhook inválida." end
     local req = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
-    if not req then return false, loadstring(base64decode("U2V1IGV4ZWN1dG9yIG7Do28gc3Vwb3J0YSByZXF1ZXN0cyBIVFRQLg=="))() end
+    if not req then return false, "Seu executor não suporta requests HTTP." end
     local okEnc, payload = pcall(function()
         return HttpService:JSONEncode({
-            username = loadstring(base64decode("TWFycyBIdWI="))(),
-            embeds = {{title = title, description = desc, color = 9133302, fields = fields, footer = {text = loadstring(base64decode("TWFycyBIdWI="))()}, timestamp = DateTime.now():ToIsoDate()}}
+            username = "Mars Hub",
+            embeds = {{title = title, description = desc, color = 9133302, fields = fields, footer = {text = "Mars Hub"}, timestamp = DateTime.now():ToIsoDate()}}
         })
     end)
-    if not okEnc then return false, loadstring(base64decode("RXJybyBhbyBtb250YXIgbWVuc2FnZW0u"))() end
-    local ok, res = pcall(req, {Url = webhookUrl, Method = loadstring(base64decode("UE9TVA=="))(), Headers = {[loadstring(base64decode("Q29udGVudC1UeXBl"))()] = loadstring(base64decode("YXBwbGljYXRpb24vanNvbg=="))()}, Body = payload})
-    if not ok then return false, loadstring(base64decode("RXJybyBhbyBlbnZpYXIu"))() end
+    if not okEnc then return false, "Erro ao montar mensagem." end
+    local ok, res = pcall(req, {Url = webhookUrl, Method = "POST", Headers = {["Content-Type"] = "application/json"}, Body = payload})
+    if not ok then return false, "Erro ao enviar." end
     local code = res and (res.StatusCode or res.status_code)
-    if code and code >= 200 and code < 300 then return true, loadstring(base64decode("RW52aWFkbyBjb20gc3VjZXNzbyE="))() end
-    return false, loadstring(base64decode("RGlzY29yZCByZWN1c291IChjw7NkaWdvIA=="))() .. tostring(code) .. loadstring(base64decode("KS4="))()
+    if code and code >= 200 and code < 300 then return true, "Enviado com sucesso!" end
+    return false, "Discord recusou (código " .. tostring(code) .. ")."
 end
 
 local webhookQueue, webhookWorking = {}, false
@@ -473,10 +470,10 @@ function enqueueWebhook(fruitName)
     task.spawn(function()
         while running and #webhookQueue > 0 do
             local name = table.remove(webhookQueue, 1)
-            postWebhook(loadstring(base64decode("8J+NjiBGcnV0YSBlbmNvbnRyYWRh"))(), loadstring(base64decode("Kio="))() .. name .. loadstring(base64decode("Kio="))(), {
-                {name = loadstring(base64decode("Sm9nYWRvcg=="))(), value = LocalPlayer.Name, inline = true},
-                {name = loadstring(base64decode("UGxheWVycw=="))(), value = #Players:GetPlayers() .. loadstring(base64decode("Lw=="))() .. Players.MaxPlayers, inline = true},
-                {name = loadstring(base64decode("Sm9iIElE"))(), value = loadstring(base64decode("YA=="))() .. game.JobId .. loadstring(base64decode("YA=="))(), inline = false},
+            postWebhook("🍎 Fruta encontrada", "**" .. name .. "**", {
+                {name = "Jogador", value = LocalPlayer.Name, inline = true},
+                {name = "Players", value = #Players:GetPlayers() .. "/" .. Players.MaxPlayers, inline = true},
+                {name = "Job ID", value = "`" .. game.JobId .. "`", inline = false},
             })
             task.wait(1.5) -- evita rate limit do Discord
         end
@@ -487,48 +484,48 @@ end
 -- ==========================================
 -- PÁGINA: INFO
 -- ==========================================
-pageTitle(pageInfo, loadstring(base64decode("SW5mbw=="))())
-sectionHeader(pageInfo, loadstring(base64decode("Q1JJQURPUg=="))())
-createInfoCard(pageInfo, loadstring(base64decode("8J+RpA=="))(), loadstring(base64decode("Q3JpYWRvcg=="))(), loadstring(base64decode("RGVzZW52b2x2ZWRvciBkbyBNYXJzIEh1Yg=="))(), loadstring(base64decode("RGF4"))())
-createInfoCard(pageInfo, loadstring(base64decode("8J+Ptw=="))(), loadstring(base64decode("VmVyc8Ojbw=="))(), loadstring(base64decode("TWFycyBIdWI="))(), loadstring(base64decode("VjE2"))())
+pageTitle(pageInfo, "Info")
+sectionHeader(pageInfo, "CRIADOR")
+createInfoCard(pageInfo, "👤", "Criador", "Desenvolvedor do Mars Hub", "Dax")
+createInfoCard(pageInfo, "🏷", "Versão", "Mars Hub", "V16")
 
-sectionHeader(pageInfo, loadstring(base64decode("T0JKRVRJVk8="))())
-textCard(pageInfo, loadstring(base64decode("TyA8Yj5NYXJzIEh1YjwvYj4gZm9pIGZlaXRvIHBhcmEgYWp1ZGFyIHZvY8OqIGEgPGI+cGVnYXIgZnJ1dGFzPC9iPiBtYWlzIHLDoXBpZG8uIEVsZSBkZXRlY3RhIGFzIGZydXRhcyBxdWUgYXBhcmVjZW0gbm8gc2Vydmlkb3IsIG1vc3RyYSBvbmRlIGVsYXMgZXN0w6NvLCBhdmlzYSB2b2PDqiBuYSBob3JhIGUgYWp1ZGEgYSBjaGVnYXIgYXTDqSBlbGFzLCBvdSBhIHRyb2NhciBkZSBzZXJ2aWRvciBxdWFuZG8gbsOjbyBow6EgbmVuaHVtYS4="))())
+sectionHeader(pageInfo, "OBJETIVO")
+textCard(pageInfo, "O <b>Mars Hub</b> foi feito para ajudar você a <b>pegar frutas</b> mais rápido. Ele detecta as frutas que aparecem no servidor, mostra onde elas estão, avisa você na hora e ajuda a chegar até elas, ou a trocar de servidor quando não há nenhuma.")
 
-sectionHeader(pageInfo, loadstring(base64decode("UkVDVVJTT1M="))())
-textCard(pageInfo, loadstring(base64decode("4oCiIDxiPkZydWl0IEVTUDo8L2I+IG1vc3RyYSBvIG5vbWUgZSBhIGRpc3TDom5jaWEgZGFzIGZydXRhcyBwZWxvIG1hcGFcbuKAoiA8Yj5BbGVydGFzOjwvYj4gbm90aWZpY2HDp8OjbyBxdWFuZG8gdW1hIGZydXRhIGFwYXJlY2VcbuKAoiA8Yj5BdXRvIFRyYXZlbCAvIFRQOjwvYj4gdm9hIG91IHRlbGVwb3J0YSBhdMOpIGEgZnJ1dGFcbuKAoiA8Yj5BdXRvIEhvcCBlIEpvYiBJRDo8L2I+IHRyb2NhIGRlIHNlcnZpZG9yIGF1dG9tYXRpY2FtZW50ZSBvdSBwb3IgSURcbuKAoiA8Yj5XZWJob29rOjwvYj4gZW52aWEgYXMgZnJ1dGFzIGVuY29udHJhZGFzIHBhcmEgbyBzZXUgRGlzY29yZFxu4oCiIDxiPlRlbWFzOjwvYj4gcGVyc29uYWxpemUgYSBhcGFyw6puY2lhIGRvIGh1Yg=="))())
+sectionHeader(pageInfo, "RECURSOS")
+textCard(pageInfo, "• <b>Fruit ESP:</b> mostra o nome e a distância das frutas pelo mapa\n• <b>Alertas:</b> notificação quando uma fruta aparece\n• <b>Auto Travel / TP:</b> voa ou teleporta até a fruta\n• <b>Auto Hop e Job ID:</b> troca de servidor automaticamente ou por ID\n• <b>Webhook:</b> envia as frutas encontradas para o seu Discord\n• <b>Temas:</b> personalize a aparência do hub")
 
-sectionHeader(pageInfo, loadstring(base64decode("QVZJU08="))())
-textCard(pageInfo, loadstring(base64decode("VXNlIHBvciBzdWEgY29udGEgZSByaXNjby4gU2NyaXB0cyBlbSBqb2dvcyBwb2RlbSByZXN1bHRhciBlbSBwdW5pw6fDtWVzIGRhIGNvbnRhLlxuXG5GZWl0byBwb3IgPGI+RGF4PC9iPi4="))())
+sectionHeader(pageInfo, "AVISO")
+textCard(pageInfo, "Use por sua conta e risco. Scripts em jogos podem resultar em punições da conta.\n\nFeito por <b>Dax</b>.")
 
 -- ==========================================
 -- PÁGINA: FRUITS
 -- ==========================================
-pageTitle(pageFruit, loadstring(base64decode("RnJ1aXRz"))())
-sectionHeader(pageFruit, loadstring(base64decode("REVURUPDh8ODTw=="))())
-createToggle(pageFruit, loadstring(base64decode("8J+RgQ=="))(), loadstring(base64decode("RnJ1aXQgRVNQ"))(), loadstring(base64decode("TW9zdHJhIG8gbm9tZSBkYSBmcnV0YSBwZWxvIG1hcGE="))(), espEnabled, function(s)
+pageTitle(pageFruit, "Fruits")
+sectionHeader(pageFruit, "DETECÇÃO")
+createToggle(pageFruit, "👁", "Fruit ESP", "Mostra o nome da fruta pelo mapa", espEnabled, function(s)
     espEnabled = s
     if s then scanAll() else clearESP() end
 end)
-createToggle(pageFruit, loadstring(base64decode("8J+UlA=="))(), loadstring(base64decode("QWxlcnRhcw=="))(), loadstring(base64decode("RW52aWEgbm90aWZpY2HDp8OjbyBhbyBlbmNvbnRyYXIgZnJ1dGE="))(), notificationsEnabled, function(s) notificationsEnabled = s end)
-createToggle(pageFruit, loadstring(base64decode("4pyI"))(), loadstring(base64decode("QXV0byBUcmF2ZWw="))(), loadstring(base64decode("Vm9hIGF1dG9tYXRpY2FtZW50ZSBhdMOpIGFzIGZydXRhcw=="))(), autoTravelEnabled, function(s)
+createToggle(pageFruit, "🔔", "Alertas", "Envia notificação ao encontrar fruta", notificationsEnabled, function(s) notificationsEnabled = s end)
+createToggle(pageFruit, "✈", "Auto Travel", "Voa automaticamente até as frutas", autoTravelEnabled, function(s)
     if s then startAutoTravel() else stopAutoTravel() end
 end)
 
-sectionHeader(pageFruit, loadstring(base64decode("VEVMRVBPUlRF"))())
-createButtonCard(pageFruit, loadstring(base64decode("8J+TjQ=="))(), loadstring(base64decode("VFAgRnJ1dGE="))(), loadstring(base64decode("VGVsZXBvcnRhIGF0w6kgYSBmcnV0YSBzcGF3bmFkYQ=="))(), loadstring(base64decode("VFA="))(), function(b)
+sectionHeader(pageFruit, "TELEPORTE")
+createButtonCard(pageFruit, "📍", "TP Fruta", "Teleporta até a fruta spawnada", "TP", function(b)
     local ok = tpNearest()
-    b.Text = ok and loadstring(base64decode("4pyT"))() or loadstring(base64decode("4oCU"))()
-    task.delay(1.2, function() if b.Parent then b.Text = loadstring(base64decode("VFA="))() end end)
+    b.Text = ok and "✓" or "—"
+    task.delay(1.2, function() if b.Parent then b.Text = "TP" end end)
 end)
 
-sectionHeader(pageFruit, loadstring(base64decode("Q09ORklHVVJBw4fDlUVT"))())
+sectionHeader(pageFruit, "CONFIGURAÇÕES")
 do -- velocidade
     local card = newCard(pageFruit, 50)
-    iconBox(card, loadstring(base64decode("4pqh"))())
-    cardTexts(card, loadstring(base64decode("VmVsb2NpZGFkZQ=="))(), loadstring(base64decode("RG8gQXV0byBUcmF2ZWw="))(), 170)
-    local holder = make(loadstring(base64decode("RnJhbWU="))(), {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(150, 24), BackgroundTransparency = 1}, card)
-    make(loadstring(base64decode("VUlMaXN0TGF5b3V0"))(), {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center}, holder)
+    iconBox(card, "⚡")
+    cardTexts(card, "Velocidade", "Do Auto Travel", 170)
+    local holder = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(150, 24), BackgroundTransparency = 1}, card)
+    make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center}, holder)
     local btns = {}
     local function paintSpeed(instant)
         local info = instant and TweenInfo.new(0) or TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -538,7 +535,7 @@ do -- velocidade
         end
     end
     for i, spd in ipairs({200, 270, 300, 350}) do
-        local b = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Size = UDim2.fromOffset(34, 24), BackgroundTransparency = 0.2, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = tostring(spd), TextSize = 10, AutoButtonColor = false, LayoutOrder = i}, holder)
+        local b = make("TextButton", {Size = UDim2.fromOffset(34, 24), BackgroundTransparency = 0.2, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = tostring(spd), TextSize = 10, AutoButtonColor = false, LayoutOrder = i}, holder)
         corner(b, 6)
         btns[spd] = b
         connect(b.MouseButton1Click, function() flightSpeed = spd; paintSpeed(false); saveSettings() end)
@@ -548,13 +545,13 @@ end
 
 do -- alcance
     local card = newCard(pageFruit, 50)
-    iconBox(card, loadstring(base64decode("8J+ToQ=="))())
-    cardTexts(card, loadstring(base64decode("QWxjYW5jZQ=="))(), loadstring(base64decode("RGlzdMOibmNpYSBtw6F4aW1hIChzdHVkcyk="))(), 100)
-    local box = make(loadstring(base64decode("RnJhbWU="))(), {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(80, 26), BackgroundTransparency = 0.2, BorderSizePixel = 0}, card)
-    bind(box, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("R0xBU1NfQkc="))())
+    iconBox(card, "📡")
+    cardTexts(card, "Alcance", "Distância máxima (studs)", 100)
+    local box = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(80, 26), BackgroundTransparency = 0.2, BorderSizePixel = 0}, card)
+    bind(box, "BackgroundColor3", "GLASS_BG")
     corner(box, 6)
-    local rangeBox = make(loadstring(base64decode("VGV4dEJveA=="))(), {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(detectionRange), TextSize = 11, ClearTextOnFocus = false}, box)
-    bind(rangeBox, loadstring(base64decode("VGV4dENvbG9yMw=="))(), loadstring(base64decode("VEVYVA=="))())
+    local rangeBox = make("TextBox", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(detectionRange), TextSize = 11, ClearTextOnFocus = false}, box)
+    bind(rangeBox, "TextColor3", "TEXT")
     connect(rangeBox.FocusLost, function()
         detectionRange = math.clamp(tonumber(rangeBox.Text) or 35000, 1000, 100000)
         rangeBox.Text = tostring(detectionRange)
@@ -562,13 +559,13 @@ do -- alcance
     end)
 end
 
-sectionHeader(pageFruit, loadstring(base64decode("U1RBVFVT"))())
-statusValue = createInfoCard(pageFruit, loadstring(base64decode("8J+Tig=="))(), loadstring(base64decode("U2NyaXB0IFN0YXR1cw=="))(), loadstring(base64decode("TyBxdWUgbyBzY3JpcHQgZXN0w6EgZmF6ZW5kbw=="))(), loadstring(base64decode("UGFyYWRv"))())
-local countValue = createInfoCard(pageFruit, loadstring(base64decode("8J+Njg=="))(), loadstring(base64decode("RnJ1aXRzIEluIFNlcnZlcg=="))(), loadstring(base64decode("RnJ1dGFzIG5vIGNow6NvIGFnb3Jh"))(), loadstring(base64decode("TmVuaHVtYQ=="))())
+sectionHeader(pageFruit, "STATUS")
+statusValue = createInfoCard(pageFruit, "📊", "Script Status", "O que o script está fazendo", "Parado")
+local countValue = createInfoCard(pageFruit, "🍎", "Fruits In Server", "Frutas no chão agora", "Nenhuma")
 
-sectionHeader(pageFruit, loadstring(base64decode("RlJVVEFTIEVOQ09OVFJBREFT"))())
-local fruitList = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, pageFruit)
-make(loadstring(base64decode("VUlMaXN0TGF5b3V0"))(), {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, fruitList)
+sectionHeader(pageFruit, "FRUTAS ENCONTRADAS")
+local fruitList = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, pageFruit)
+make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, fruitList)
 
 -- ==========================================
 -- PÁGINA: HOP
@@ -577,9 +574,9 @@ local hopStatus
 local function performServerHop()
     if isHopping then return end
     isHopping = true
-    if hopStatus then hopStatus.Text = loadstring(base64decode("VHJvY2FuZG8gZGUgc2Vydmlkb3IuLi4="))() end
+    if hopStatus then hopStatus.Text = "Trocando de servidor..." end
     local ok = pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
-    if not ok and hopStatus then hopStatus.Text = loadstring(base64decode("RmFsaGEgYW8gdHJvY2Fy"))() end
+    if not ok and hopStatus then hopStatus.Text = "Falha ao trocar" end
     task.delay(10, function() isHopping = false end)
 end
 
@@ -590,7 +587,7 @@ local function startHopLoop()
         while running and autoHopEnabled and my == hopToken do
             for t = hopTimerValue, 1, -1 do
                 if not (running and autoHopEnabled and my == hopToken) then return end
-                if hopStatus then hopStatus.Text = loadstring(base64decode("UHLDs3hpbW8gaG9wIGVtIA=="))() .. t .. loadstring(base64decode("cw=="))() end
+                if hopStatus then hopStatus.Text = "Próximo hop em " .. t .. "s" end
                 task.wait(1)
             end
             if running and autoHopEnabled and my == hopToken then performServerHop() end
@@ -598,31 +595,31 @@ local function startHopLoop()
     end)
 end
 
-pageTitle(pageHop, loadstring(base64decode("SG9wIFNldHRpbmdz"))())
-sectionHeader(pageHop, loadstring(base64decode("QVVUTyBIT1A="))())
-createToggle(pageHop, loadstring(base64decode("8J+UgQ=="))(), loadstring(base64decode("QXV0byBIb3AgRnJ1aXQ="))(), loadstring(base64decode("VHJvY2EgZGUgc2Vydmlkb3IgYXV0b21hdGljYW1lbnRl"))(), false, function(s)
+pageTitle(pageHop, "Hop Settings")
+sectionHeader(pageHop, "AUTO HOP")
+createToggle(pageHop, "🔁", "Auto Hop Fruit", "Troca de servidor automaticamente", false, function(s)
     autoHopEnabled = s
     if s then startHopLoop()
     else
         hopToken = hopToken + 1
-        if hopStatus then hopStatus.Text = loadstring(base64decode("RGVzYXRpdmFkbw=="))() end
+        if hopStatus then hopStatus.Text = "Desativado" end
     end
 end)
 
 do -- slider
     local card = newCard(pageHop, 66)
-    txt(card, {Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -80, 0, 16), Font = Enum.Font.GothamBold, Text = loadstring(base64decode("VGVtcG8gZGUgdHJvY2EgZGUgc2Vydmlkb3I="))(), TextSize = 12}, loadstring(base64decode("VEVYVA=="))())
-    local timeText = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(60, 16), Font = Enum.Font.GothamBold, Text = hopTimerValue .. loadstring(base64decode("cw=="))(), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right}, loadstring(base64decode("QUNDRU5U"))())
-    local sliderBg = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.fromOffset(12, 43), Size = UDim2.new(1, -24, 0, 6), BackgroundColor3 = Color3.fromRGB(60, 58, 80), BorderSizePixel = 0}, card)
+    txt(card, {Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -80, 0, 16), Font = Enum.Font.GothamBold, Text = "Tempo de troca de servidor", TextSize = 12}, "TEXT")
+    local timeText = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(60, 16), Font = Enum.Font.GothamBold, Text = hopTimerValue .. "s", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
+    local sliderBg = make("Frame", {Position = UDim2.fromOffset(12, 43), Size = UDim2.new(1, -24, 0, 6), BackgroundColor3 = Color3.fromRGB(60, 58, 80), BorderSizePixel = 0}, card)
     corner(sliderBg, 3)
     local p0 = (hopTimerValue - 5) / 55
-    local fill = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.new(p0, 0, 1, 0), BorderSizePixel = 0}, sliderBg)
-    bind(fill, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+    local fill = make("Frame", {Size = UDim2.new(p0, 0, 1, 0), BorderSizePixel = 0}, sliderBg)
+    bind(fill, "BackgroundColor3", "ACCENT")
     corner(fill, 3)
-    local knob = make(loadstring(base64decode("RnJhbWU="))(), {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(p0, -8, 0.5, -8), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2}, sliderBg)
+    local knob = make("Frame", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(p0, -8, 0.5, -8), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2}, sliderBg)
     corner(knob, 8)
-    bind(make(loadstring(base64decode("VUlTdHJva2U="))(), {Thickness = 2}, knob), loadstring(base64decode("Q29sb3I="))(), loadstring(base64decode("QUNDRU5U"))())
-    local hit = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Position = UDim2.new(0, -6, 0.5, -14), Size = UDim2.new(1, 12, 0, 28), BackgroundTransparency = 1, Text = loadstring(base64decode(""))(), ZIndex = 3}, sliderBg)
+    bind(make("UIStroke", {Thickness = 2}, knob), "Color", "ACCENT")
+    local hit = make("TextButton", {Position = UDim2.new(0, -6, 0.5, -14), Size = UDim2.new(1, 12, 0, 28), BackgroundTransparency = 1, Text = "", ZIndex = 3}, sliderBg)
 
     local dragSlider = false
     local function update(input)
@@ -630,7 +627,7 @@ do -- slider
         hopTimerValue = math.floor(5 + percent * 55 + 0.5)
         fill.Size = UDim2.new(percent, 0, 1, 0)
         knob.Position = UDim2.new(percent, -8, 0.5, -8)
-        timeText.Text = hopTimerValue .. loadstring(base64decode("cw=="))()
+        timeText.Text = hopTimerValue .. "s"
     end
     connect(hit.InputBegan, function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -651,23 +648,23 @@ do -- slider
     end)
 end
 
-sectionHeader(pageHop, loadstring(base64decode("U1RBVFVT"))())
-hopStatus = createInfoCard(pageHop, loadstring(base64decode("4o+x"))(), loadstring(base64decode("SG9wIFN0YXR1cw=="))(), loadstring(base64decode("Q29udGFnZW0gcGFyYSBvIHByw7N4aW1vIGhvcA=="))(), loadstring(base64decode("RGVzYXRpdmFkbw=="))())
+sectionHeader(pageHop, "STATUS")
+hopStatus = createInfoCard(pageHop, "⏱", "Hop Status", "Contagem para o próximo hop", "Desativado")
 
 -- ==========================================
 -- PÁGINA: JOB ID
 -- ==========================================
-pageTitle(pageJob, loadstring(base64decode("Sm9iIElE"))())
-sectionHeader(pageJob, loadstring(base64decode("VEVMRVBPUlRF"))())
+pageTitle(pageJob, "Job ID")
+sectionHeader(pageJob, "TELEPORTE")
 
 local jobCard = newCard(pageJob, 42)
-local jobIdBox = make(loadstring(base64decode("VGV4dEJveA=="))(), {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = loadstring(base64decode("Q29sZSBvIElEIGRvIHNlcnZpZG9yIGFxdWkuLi4="))(), Text = loadstring(base64decode(""))(), TextSize = 12, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, jobCard)
-bind(jobIdBox, loadstring(base64decode("VGV4dENvbG9yMw=="))(), loadstring(base64decode("VEVYVA=="))())
-bind(jobIdBox, loadstring(base64decode("UGxhY2Vob2xkZXJDb2xvcjM="))(), loadstring(base64decode("TVVURUQ="))())
+local jobIdBox = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Cole o ID do servidor aqui...", Text = "", TextSize = 12, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, jobCard)
+bind(jobIdBox, "TextColor3", "TEXT")
+bind(jobIdBox, "PlaceholderColor3", "MUTED")
 
 local function accentButton(parent, text)
-    local b = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = text, TextColor3 = WHITE, TextSize = 13, AutoButtonColor = false, LayoutOrder = O()}, parent)
-    bind(b, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+    local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = text, TextColor3 = WHITE, TextSize = 13, AutoButtonColor = false, LayoutOrder = O()}, parent)
+    bind(b, "BackgroundColor3", "ACCENT")
     corner(b, 10)
     connect(b.MouseButton1Down, function() tw(b, TweenInfo.new(0.1), {BackgroundTransparency = 0.35}) end)
     connect(b.MouseButton1Up, function() tw(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.1}) end)
@@ -675,29 +672,29 @@ local function accentButton(parent, text)
     return b
 end
 
-local goButton = accentButton(pageJob, loadstring(base64decode("SXIgcGFyYSBTZXJ2aWRvcg=="))())
-local copyButton = accentButton(pageJob, loadstring(base64decode("Q29waWFyIEpvYiBJRCBhdHVhbA=="))())
-local jobStatus = txt(pageJob, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = loadstring(base64decode(""))(), TextSize = 11, LayoutOrder = O()}, loadstring(base64decode("TVVURUQ="))())
+local goButton = accentButton(pageJob, "Ir para Servidor")
+local copyButton = accentButton(pageJob, "Copiar Job ID atual")
+local jobStatus = txt(pageJob, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
 
 connect(goButton.MouseButton1Click, function()
     local id = jobIdBox.Text
-    if id == nil or id:gsub(loadstring(base64decode("JXM="))(), loadstring(base64decode(""))()) == loadstring(base64decode(""))() then
-        jobStatus.Text = loadstring(base64decode("UG9yIGZhdm9yLCBjb2xlIHVtIEpvYiBJRC4="))()
+    if id == nil or id:gsub("%s", "") == "" then
+        jobStatus.Text = "Por favor, cole um Job ID."
         jobStatus.TextColor3 = RED
         return
     end
-    jobStatus.Text = loadstring(base64decode("VGVsZXBvcnRhbmRvLi4u"))()
+    jobStatus.Text = "Teleportando..."
     jobStatus.TextColor3 = C.ACCENT
-    local ok = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, id:gsub(loadstring(base64decode("JXM="))(), loadstring(base64decode(""))()), LocalPlayer) end)
+    local ok = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, id:gsub("%s", ""), LocalPlayer) end)
     if not ok then
-        jobStatus.Text = loadstring(base64decode("RXJybzogSUQgaW52w6FsaWRvIG91IHNlcnZpZG9yIGNoZWlvLg=="))()
+        jobStatus.Text = "Erro: ID inválido ou servidor cheio."
         jobStatus.TextColor3 = RED
     end
 end)
 connect(copyButton.MouseButton1Click, function()
     if setclipboard then
         pcall(setclipboard, game.JobId)
-        jobStatus.Text = loadstring(base64decode("Sm9iIElEIGNvcGlhZG8h"))()
+        jobStatus.Text = "Job ID copiado!"
         jobStatus.TextColor3 = C.ACCENT
     else
         jobStatus.Text = game.JobId
@@ -708,36 +705,36 @@ end)
 -- ==========================================
 -- PÁGINA: WEBHOOK
 -- ==========================================
-pageTitle(pageWebhook, loadstring(base64decode("V2ViaG9vaw=="))())
-sectionHeader(pageWebhook, loadstring(base64decode("RElTQ09SRA=="))())
+pageTitle(pageWebhook, "Webhook")
+sectionHeader(pageWebhook, "DISCORD")
 local hookCard = newCard(pageWebhook, 42)
-local hookBox = make(loadstring(base64decode("VGV4dEJveA=="))(), {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = loadstring(base64decode("aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvLi4u"))(), Text = webhookUrl, TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, hookCard)
-bind(hookBox, loadstring(base64decode("VGV4dENvbG9yMw=="))(), loadstring(base64decode("VEVYVA=="))())
-bind(hookBox, loadstring(base64decode("UGxhY2Vob2xkZXJDb2xvcjM="))(), loadstring(base64decode("TVVURUQ="))())
+local hookBox = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "https://discord.com/api/webhooks/...", Text = webhookUrl, TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, hookCard)
+bind(hookBox, "TextColor3", "TEXT")
+bind(hookBox, "PlaceholderColor3", "MUTED")
 
 local hookStatus
-createToggle(pageWebhook, loadstring(base64decode("8J+TqA=="))(), loadstring(base64decode("RW52aWFyIGFsZXJ0YXM="))(), loadstring(base64decode("TWFuZGEgY2FkYSBmcnV0YSBlbmNvbnRyYWRhIHBybyBEaXNjb3Jk"))(), webhookEnabled, function(s) webhookEnabled = s end)
-local hookTest = accentButton(pageWebhook, loadstring(base64decode("RW52aWFyIHRlc3Rl"))())
-hookStatus = txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 18), Font = Enum.Font.Gotham, Text = loadstring(base64decode(""))(), TextSize = 11, LayoutOrder = O()}, loadstring(base64decode("TVVURUQ="))())
-txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.Gotham, Text = loadstring(base64decode("QSBVUkwgZmljYSBzYWx2YSBubyBhcnF1aXZvIGRlIGNvbmZpZy4gTsOjbyBjb21wYXJ0aWxoZSBjb20gbmluZ3XDqW0u"))(), TextSize = 9, TextWrapped = true, LayoutOrder = O()}, loadstring(base64decode("TVVURUQ="))())
+createToggle(pageWebhook, "📨", "Enviar alertas", "Manda cada fruta encontrada pro Discord", webhookEnabled, function(s) webhookEnabled = s end)
+local hookTest = accentButton(pageWebhook, "Enviar teste")
+hookStatus = txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 18), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
+txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.Gotham, Text = "A URL fica salva no arquivo de config. Não compartilhe com ninguém.", TextSize = 9, TextWrapped = true, LayoutOrder = O()}, "MUTED")
 
 connect(hookBox.FocusLost, function()
     webhookUrl = trimStr(hookBox.Text)
     hookBox.Text = webhookUrl
     saveSettings()
-    if webhookUrl ~= loadstring(base64decode(""))() and not validWebhook(webhookUrl) then
-        hookStatus.Text = loadstring(base64decode("VVJMIGludsOhbGlkYSAodXNlIHVtIHdlYmhvb2sgZG8gRGlzY29yZCku"))()
+    if webhookUrl ~= "" and not validWebhook(webhookUrl) then
+        hookStatus.Text = "URL inválida (use um webhook do Discord)."
         hookStatus.TextColor3 = RED
     else
-        hookStatus.Text = loadstring(base64decode(""))()
+        hookStatus.Text = ""
     end
 end)
 connect(hookTest.MouseButton1Click, function()
     webhookUrl = trimStr(hookBox.Text)
-    hookStatus.Text = loadstring(base64decode("RW52aWFuZG8uLi4="))()
+    hookStatus.Text = "Enviando..."
     hookStatus.TextColor3 = C.ACCENT
     task.spawn(function()
-        local ok, msg = postWebhook(loadstring(base64decode("4pyFIFRlc3RlIGRvIE1hcnMgSHVi"))(), loadstring(base64decode("V2ViaG9vayBjb25maWd1cmFkbyBjb20gc3VjZXNzbyE="))(), nil)
+        local ok, msg = postWebhook("✅ Teste do Mars Hub", "Webhook configurado com sucesso!", nil)
         hookStatus.Text = msg
         hookStatus.TextColor3 = ok and C.ACCENT or RED
         if ok then saveSettings() end
@@ -748,21 +745,21 @@ end)
 -- PÁGINA: TEMAS
 -- ==========================================
 local AplicarTema
-pageTitle(pageTheme, loadstring(base64decode("VGVtYXM="))())
-sectionHeader(pageTheme, loadstring(base64decode("QVBBUsOKTkNJQQ=="))())
+pageTitle(pageTheme, "Temas")
+sectionHeader(pageTheme, "APARÊNCIA")
 for _, tema in ipairs({
-    {Nome = loadstring(base64decode("UGFkcsOjbyAoTW9vbik="))(), ID = loadstring(base64decode("UGFkcmFv"))()},
-    {Nome = loadstring(base64decode("TmVvbiBWZXJkZQ=="))(), ID = loadstring(base64decode("TmVvblZlcmRl"))()},
-    {Nome = loadstring(base64decode("Q3liZXJwdW5r"))(), ID = loadstring(base64decode("Q3liZXJwdW5r"))()},
-    {Nome = loadstring(base64decode("aU9TIExpcXVpZCBHbGFzcw=="))(), ID = loadstring(base64decode("aU9TX0xpcXVpZA=="))()}
+    {Nome = "Padrão (Moon)", ID = "Padrao"},
+    {Nome = "Neon Verde", ID = "NeonVerde"},
+    {Nome = "Cyberpunk", ID = "Cyberpunk"},
+    {Nome = "iOS Liquid Glass", ID = "iOS_Liquid"}
 }) do
     local card = newCard(pageTheme, 44)
-    local dot = make(loadstring(base64decode("RnJhbWU="))(), {Position = UDim2.new(0, 14, 0.5, -7), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Temas[tema.ID].ACCENT, BorderSizePixel = 0}, card)
+    local dot = make("Frame", {Position = UDim2.new(0, 14, 0.5, -7), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Temas[tema.ID].ACCENT, BorderSizePixel = 0}, card)
     corner(dot, 7)
-    txt(card, {Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -90, 1, 0), Font = Enum.Font.GothamBold, Text = tema.Nome, TextSize = 12}, loadstring(base64decode("VEVYVA=="))())
-    local check = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(20, 44), Font = Enum.Font.GothamBold, Text = loadstring(base64decode("4pyT"))(), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right}, loadstring(base64decode("QUNDRU5U"))())
+    txt(card, {Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -90, 1, 0), Font = Enum.Font.GothamBold, Text = tema.Nome, TextSize = 12}, "TEXT")
+    local check = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(20, 44), Font = Enum.Font.GothamBold, Text = "✓", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
     onTheme(function() check.Visible = (TemaAtual == tema.ID) end)
-    local click = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = loadstring(base64decode(""))(), ZIndex = 3}, card)
+    local click = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, card)
     connect(click.MouseButton1Click, function() AplicarTema(tema.ID) end)
 end
 
@@ -770,19 +767,19 @@ end
 -- DYNAMIC ISLAND
 -- ==========================================
 local ISLAND_W, ISLAND_H = 200, 34
-local island = make(loadstring(base64decode("RnJhbWU="))(), {
-    Name = loadstring(base64decode("RHluYW1pY0lzbGFuZA=="))(), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+local island = make("Frame", {
+    Name = "DynamicIsland", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
     Size = UDim2.fromOffset(ISLAND_H, ISLAND_H), BackgroundTransparency = 0.05, BorderSizePixel = 0,
     Visible = false, ClipsDescendants = true, ZIndex = 20
 }, gui)
-bind(island, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("R0xBU1NfQkc="))())
+bind(island, "BackgroundColor3", "GLASS_BG")
 corner(island, 17)
-bind(make(loadstring(base64decode("VUlTdHJva2U="))(), {Transparency = 0.4, Thickness = 1.5}, island), loadstring(base64decode("Q29sb3I="))(), loadstring(base64decode("QUNDRU5U"))())
-local islandDot = make(loadstring(base64decode("RnJhbWU="))(), {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 17, 0.5, 0), Size = UDim2.fromOffset(8, 8), BorderSizePixel = 0, ZIndex = 21}, island)
-bind(islandDot, loadstring(base64decode("QmFja2dyb3VuZENvbG9yMw=="))(), loadstring(base64decode("QUNDRU5U"))())
+bind(make("UIStroke", {Transparency = 0.4, Thickness = 1.5}, island), "Color", "ACCENT")
+local islandDot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 17, 0.5, 0), Size = UDim2.fromOffset(8, 8), BorderSizePixel = 0, ZIndex = 21}, island)
+bind(islandDot, "BackgroundColor3", "ACCENT")
 corner(islandDot, 4)
-local islandText = txt(island, {Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -38, 1, 0), Font = Enum.Font.GothamBold, Text = loadstring(base64decode("TWFycyBIdWI="))(), TextSize = 12, TextTransparency = 1, ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd}, loadstring(base64decode("VEVYVA=="))())
-local islandBtn = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = loadstring(base64decode(""))(), ZIndex = 22}, island)
+local islandText = txt(island, {Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -38, 1, 0), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 12, TextTransparency = 1, ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+local islandBtn = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 22}, island)
 
 local function pulseIsland()
     tw(islandDot, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), {Size = UDim2.fromOffset(15, 15)})
@@ -898,43 +895,43 @@ local entries = {}
 local function applyFilter()
     local q = string.lower(searchBox.Text)
     for _, t in ipairs(tabs) do
-        t.btn.Visible = (q == loadstring(base64decode(""))()) or (string.find(string.lower(t.text), q, 1, true) ~= nil)
+        t.btn.Visible = (q == "") or (string.find(string.lower(t.text), q, 1, true) ~= nil)
     end
     for obj, entry in pairs(entries) do
-        entry.Visible = (q == loadstring(base64decode(""))()) or (string.find(string.lower(obj.Name), q, 1, true) ~= nil)
+        entry.Visible = (q == "") or (string.find(string.lower(obj.Name), q, 1, true) ~= nil)
     end
 end
-connect(searchBox:GetPropertyChangedSignal(loadstring(base64decode("VGV4dA=="))()), applyFilter)
+connect(searchBox:GetPropertyChangedSignal("Text"), applyFilter)
 
 -- ==========================================
 -- LÓGICA DAS FRUTAS
 -- ==========================================
 local function notifyFruit(name)
     if not notificationsEnabled then return end
-    pcall(function() StarterGui:SetCore(loadstring(base64decode("U2VuZE5vdGlmaWNhdGlvbg=="))(), {Title = loadstring(base64decode("TWFycyBIdWI="))(), Text = loadstring(base64decode("RnJ1dGEgZW5jb250cmFkYTog"))() .. name, Duration = 5}) end)
+    pcall(function() StarterGui:SetCore("SendNotification", {Title = "Mars Hub", Text = "Fruta encontrada: " .. name, Duration = 5}) end)
 end
 
 local function getRoot(object)
     if not object or not object.Parent then return nil end
-    local handle = object:FindFirstChild(loadstring(base64decode("SGFuZGxl"))(), true)
-    if handle and handle:IsA(loadstring(base64decode("QmFzZVBhcnQ="))()) then return handle end
-    if object:IsA(loadstring(base64decode("QmFzZVBhcnQ="))()) then return object end
-    if object:IsA(loadstring(base64decode("TW9kZWw="))()) and object.PrimaryPart then return object.PrimaryPart end
-    for _, d in ipairs(object:GetDescendants()) do if d:IsA(loadstring(base64decode("QmFzZVBhcnQ="))()) then return d end end
+    local handle = object:FindFirstChild("Handle", true)
+    if handle and handle:IsA("BasePart") then return handle end
+    if object:IsA("BasePart") then return object end
+    if object:IsA("Model") and object.PrimaryPart then return object.PrimaryPart end
+    for _, d in ipairs(object:GetDescendants()) do if d:IsA("BasePart") then return d end end
     return nil
 end
 
 local function isFruit(object)
     if not object or not object:IsDescendantOf(Workspace) then return false end
-    if object == flightTarget or object.Name == loadstring(base64decode("TWFyc19GbGlnaHRUYXJnZXQ="))() then return false end
-    if object:IsA(loadstring(base64decode("TW9kZWw="))()) and object:FindFirstChildOfClass(loadstring(base64decode("SHVtYW5vaWQ="))()) then return false end
+    if object == flightTarget or object.Name == "Mars_FlightTarget" then return false end
+    if object:IsA("Model") and object:FindFirstChildOfClass("Humanoid") then return false end
 
     local name = string.lower(object.Name)
-    local originalName = string.lower(tostring(object:GetAttribute(loadstring(base64decode("T3JpZ2luYWxOYW1l"))()) or loadstring(base64decode(""))()))
-    local hasFruitName = string.find(name, loadstring(base64decode("ZnJ1aXQ="))(), 1, true) or string.find(originalName, loadstring(base64decode("ZnJ1aXQ="))(), 1, true)
-    local isWorkspaceTool = object:IsA(loadstring(base64decode("VG9vbA=="))()) and object.Parent == Workspace
-    local hasFruitRemote = isWorkspaceTool and object:FindFirstChild(loadstring(base64decode("RWF0UmVtb3Rl"))()) ~= nil
-    local namedFruitObject = (object:IsA(loadstring(base64decode("VG9vbA=="))()) or object:IsA(loadstring(base64decode("TW9kZWw="))()) or object:IsA(loadstring(base64decode("QmFzZVBhcnQ="))())) and hasFruitName ~= nil
+    local originalName = string.lower(tostring(object:GetAttribute("OriginalName") or ""))
+    local hasFruitName = string.find(name, "fruit", 1, true) or string.find(originalName, "fruit", 1, true)
+    local isWorkspaceTool = object:IsA("Tool") and object.Parent == Workspace
+    local hasFruitRemote = isWorkspaceTool and object:FindFirstChild("EatRemote") ~= nil
+    local namedFruitObject = (object:IsA("Tool") or object:IsA("Model") or object:IsA("BasePart")) and hasFruitName ~= nil
 
     return (isWorkspaceTool and (hasFruitName ~= nil or hasFruitRemote) or namedFruitObject) and getRoot(object) ~= nil
 end
@@ -942,27 +939,27 @@ end
 local function addESP(object)
     if not espEnabled or not isFruit(object) then return end
     local root = getRoot(object)
-    if not root or not root:IsA(loadstring(base64decode("QmFzZVBhcnQ="))()) then return end
+    if not root or not root:IsA("BasePart") then return end
 
-    local billboard = root:FindFirstChild(loadstring(base64decode("TWFyc0ZydWl0RVNQ"))())
+    local billboard = root:FindFirstChild("MarsFruitESP")
     if not billboard then
-        billboard = make(loadstring(base64decode("QmlsbGJvYXJkR3Vp"))(), {Name = loadstring(base64decode("TWFyc0ZydWl0RVNQ"))(), Adornee = root, AlwaysOnTop = true, Size = UDim2.fromOffset(150, 30), StudsOffset = Vector3.new(0, 2, 0), MaxDistance = detectionRange}, root)
-        make(loadstring(base64decode("VGV4dExhYmVs"))(), {Name = loadstring(base64decode("TGFiZWw="))(), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextColor3 = C.ACCENT, TextStrokeTransparency = 0.5, TextSize = 12, TextWrapped = true}, billboard)
+        billboard = make("BillboardGui", {Name = "MarsFruitESP", Adornee = root, AlwaysOnTop = true, Size = UDim2.fromOffset(150, 30), StudsOffset = Vector3.new(0, 2, 0), MaxDistance = detectionRange}, root)
+        make("TextLabel", {Name = "Label", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextColor3 = C.ACCENT, TextStrokeTransparency = 0.5, TextSize = 12, TextWrapped = true}, billboard)
     end
     billboard.MaxDistance = detectionRange
-    local label = billboard:FindFirstChild(loadstring(base64decode("TGFiZWw="))())
+    local label = billboard:FindFirstChild("Label")
     local character = LocalPlayer.Character
-    local pRoot = character and character:FindFirstChild(loadstring(base64decode("SHVtYW5vaWRSb290UGFydA=="))())
+    local pRoot = character and character:FindFirstChild("HumanoidRootPart")
     if label and pRoot then
         local dist = math.floor((pRoot.Position - root.Position).Magnitude / 3)
-        label.Text = object.Name .. loadstring(base64decode("XG5b"))() .. dist .. loadstring(base64decode("IE1d"))()
+        label.Text = object.Name .. "\n[" .. dist .. " M]"
         label.TextColor3 = C.ACCENT
     end
 end
 
 function clearESP()
     for _, obj in ipairs(Workspace:GetChildren()) do
-        local esp = obj:FindFirstChild(loadstring(base64decode("TWFyc0ZydWl0RVNQ"))(), true)
+        local esp = obj:FindFirstChild("MarsFruitESP", true)
         if esp then esp:Destroy() end
     end
 end
@@ -970,16 +967,16 @@ end
 local function updateCount()
     local n = 0
     for _ in pairs(entries) do n = n + 1 end
-    countValue.Text = n == 0 and loadstring(base64decode("TmVuaHVtYQ=="))() or tostring(n)
-    islandText.Text = loadstring(base64decode("TWFycyBIdWIgIOKAoiAg"))() .. n .. (n == 1 and loadstring(base64decode("IGZydXRh"))() or loadstring(base64decode("IGZydXRhcw=="))())
+    countValue.Text = n == 0 and "Nenhuma" or tostring(n)
+    islandText.Text = "Mars Hub  •  " .. n .. (n == 1 and " fruta" or " frutas")
 end
 
 local function addListEntry(object)
     if knownFruits[object] then return end
     knownFruits[object] = true
     local entry = newCard(fruitList, 30)
-    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -66, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, loadstring(base64decode("VEVYVA=="))())
-    local tpBtn = make(loadstring(base64decode("VGV4dEJ1dHRvbg=="))(), {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(40, 20), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 0.15, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = loadstring(base64decode("VFA="))(), TextColor3 = WHITE, TextSize = 10, AutoButtonColor = false}, entry)
+    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -66, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+    local tpBtn = make("TextButton", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(40, 20), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 0.15, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "TP", TextColor3 = WHITE, TextSize = 10, AutoButtonColor = false}, entry)
     corner(tpBtn, 6)
     tpBtn.MouseButton1Click:Connect(function() tpToFruit(object) end)
     entries[object] = entry
@@ -1009,18 +1006,18 @@ function scanAll()
     if removed then updateCount() end
 end
 
-local visited = setmetatable({}, {__mode = loadstring(base64decode("aw=="))()}) -- frutas h6iRJovBá visitadas (ignoradas por um tempo)
+local visited = setmetatable({}, {__mode = "k"}) -- frutas já visitadas (ignoradas por um tempo)
 
 local function getNearestFruit(any)
     local character = LocalPlayer.Character
-    local pRoot = character and character:FindFirstChild(loadstring(base64decode("SHVtYW5vaWRSb290UGFydA=="))())
+    local pRoot = character and character:FindFirstChild("HumanoidRootPart")
     if not pRoot then return nil end
     local nearest, nearestDist = nil, math.huge
     local now = os.clock()
     for _, object in ipairs(Workspace:GetChildren()) do
         if isFruit(object) and (any or not (visited[object] and visited[object] > now)) then
             local root = getRoot(object)
-            if root and root:IsA(loadstring(base64decode("QmFzZVBhcnQ="))()) then
+            if root and root:IsA("BasePart") then
                 local d = (pRoot.Position - root.Position).Magnitude
                 if (any or d <= detectionRange) and d < nearestDist then nearest, nearestDist = object, d end
             end
@@ -1032,13 +1029,13 @@ end
 -- TP direto (ignora o alcance)
 function tpToFruit(object)
     local character = LocalPlayer.Character
-    local pRoot = character and character:FindFirstChild(loadstring(base64decode("SHVtYW5vaWRSb290UGFydA=="))())
+    local pRoot = character and character:FindFirstChild("HumanoidRootPart")
     local tRoot = object and getRoot(object)
     if not pRoot or not tRoot then return false end
     pRoot.CFrame = CFrame.new(tRoot.Position + Vector3.new(0, 3, 0))
     pRoot.AssemblyLinearVelocity = Vector3.zero
     pRoot.AssemblyAngularVelocity = Vector3.zero
-    setStatus(loadstring(base64decode("VFA6IA=="))() .. object.Name)
+    setStatus("TP: " .. object.Name)
     return true
 end
 
@@ -1051,12 +1048,12 @@ end
 -- Voo em velocidade constante, seguindo a posição REAL da fruta a cada frame
 local function travelToFruit(object, token)
     local character = LocalPlayer.Character
-    local pRoot = character and character:FindFirstChild(loadstring(base64decode("SHVtYW5vaWRSb290UGFydA=="))())
+    local pRoot = character and character:FindFirstChild("HumanoidRootPart")
     if not character or not pRoot or not getRoot(object) then return false end
 
     local colStates = {}
     for _, d in ipairs(character:GetDescendants()) do
-        if d:IsA(loadstring(base64decode("QmFzZVBhcnQ="))()) then colStates[d] = d.CanCollide; d.CanCollide = false end
+        if d:IsA("BasePart") then colStates[d] = d.CanCollide; d.CanCollide = false end
     end
     local function release()
         if pRoot and pRoot.Parent then pRoot.Anchored = false end
@@ -1109,18 +1106,18 @@ function startAutoTravel()
     autoTravelEnabled = true
     autoTravelToken = autoTravelToken + 1
     local my = autoTravelToken
-    setStatus(loadstring(base64decode("UHJvY3VyYW5kbyBmcnV0YXMuLi4="))())
+    setStatus("Procurando frutas...")
     task.spawn(function()
         while running and autoTravelEnabled and my == autoTravelToken do
             local target = getNearestFruit()
             if target and target.Parent then
-                setStatus(loadstring(base64decode("Vm9hbmRvIGF0w6kg"))() .. target.Name)
+                setStatus("Voando até " .. target.Name)
                 if travelToFruit(target, my) and target.Parent then
                     visited[target] = os.clock() + 20 -- ainda está lá? ignora por 20s e vai pra próxima
                 end
                 task.wait(0.3)
             else
-                setStatus(loadstring(base64decode("TmVuaHVtYSBmcnV0YSBubyBhbGNhbmNl"))())
+                setStatus("Nenhuma fruta no alcance")
                 task.wait(0.5)
             end
         end
@@ -1130,7 +1127,7 @@ end
 function stopAutoTravel()
     autoTravelEnabled = false
     autoTravelToken = autoTravelToken + 1
-    setStatus(loadstring(base64decode("UGFyYWRv"))())
+    setStatus("Parado")
 end
 
 local scanClock = 0
@@ -1157,10 +1154,10 @@ task.spawn(function()
     task.wait(0.6)
 
     local steps = {
-        {0.25, loadstring(base64decode("SW5pY2lhbmRvLi4u"))()},
-        {0.55, loadstring(base64decode("Q2FycmVnYW5kbyBtw7NkdWxvcw=="))()},
-        {0.82, loadstring(base64decode("UHJvY2Vzc2FuZG8gY29uZmlndXJhw6fDtWVz"))()},
-        {1, loadstring(base64decode("UHJlcGFyYW5kbyBpbnRlcmZhY2U="))()},
+        {0.25, "Iniciando..."},
+        {0.55, "Carregando módulos"},
+        {0.82, "Processando configurações"},
+        {1, "Preparando interface"},
     }
     for _, st in ipairs(steps) do
         if not running then return end
@@ -1184,6 +1181,3 @@ task.spawn(function()
     task.wait(0.6)
     Splash.frame:Destroy()
 end)
-end
-ELa0pOCQ(AUIqg)
-end)(...)
