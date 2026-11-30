@@ -1,5 +1,5 @@
--- TH Fruit Notifier (V15 - Temas & Auto Travel Fix)
--- Interface Glassmorphism com Temas, Auto Hop e Teleporte
+-- TH Fruit Notifier (V16 - Moon Style UI)
+-- Interface estilo Moon Hub, animações suaves e Dynamic Island sem bugs
 
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
@@ -11,109 +11,127 @@ local Workspace = game:GetService("Workspace")
 local TeleportService = game:GetService("TeleportService")
 local Lighting = game:GetService("Lighting")
 local HttpService = game:GetService("HttpService")
+local TextService = game:GetService("TextService")
 
 local LocalPlayer = Players.LocalPlayer
-local GUI_NAME = "TH_Fruit_Notifier_V15"
+local GUI_NAME = "TH_Fruit_Notifier_V16"
 
 -- ==========================================
--- SISTEMA DE TEMAS
+-- TEMAS
 -- ==========================================
 local Temas = {
     Padrao = {
-        ACCENT = Color3.fromRGB(140, 80, 250),
-        GLASS_BG = Color3.fromRGB(25, 25, 30),
-        GLASS_BG_2 = Color3.fromRGB(35, 35, 45),
-        TEXT = Color3.fromRGB(245, 245, 248),
-        MUTED = Color3.fromRGB(165, 165, 175),
+        ACCENT = Color3.fromRGB(139, 92, 246),
+        GLASS_BG = Color3.fromRGB(16, 14, 26),
+        GLASS_BG_2 = Color3.fromRGB(32, 29, 48),
+        TEXT = Color3.fromRGB(240, 240, 250),
+        MUTED = Color3.fromRGB(135, 131, 160),
         BORDER = Color3.fromRGB(255, 255, 255),
-        Transparencia = 0.35
+        Transparencia = 0.08
     },
     NeonVerde = {
         ACCENT = Color3.fromRGB(0, 255, 120),
-        GLASS_BG = Color3.fromRGB(10, 20, 15),
-        GLASS_BG_2 = Color3.fromRGB(15, 35, 25),
+        GLASS_BG = Color3.fromRGB(8, 18, 13),
+        GLASS_BG_2 = Color3.fromRGB(16, 38, 27),
         TEXT = Color3.fromRGB(200, 255, 220),
         MUTED = Color3.fromRGB(100, 180, 130),
         BORDER = Color3.fromRGB(0, 255, 120),
-        Transparencia = 0.2
+        Transparencia = 0.1
     },
     Cyberpunk = {
         ACCENT = Color3.fromRGB(255, 20, 147),
-        GLASS_BG = Color3.fromRGB(20, 10, 25),
-        GLASS_BG_2 = Color3.fromRGB(40, 15, 50),
+        GLASS_BG = Color3.fromRGB(18, 8, 24),
+        GLASS_BG_2 = Color3.fromRGB(42, 16, 52),
         TEXT = Color3.fromRGB(255, 240, 100),
         MUTED = Color3.fromRGB(180, 100, 200),
         BORDER = Color3.fromRGB(0, 255, 255),
-        Transparencia = 0.15
+        Transparencia = 0.1
     },
     iOS_Liquid = {
-        ACCENT = Color3.fromRGB(255, 255, 255),
-        GLASS_BG = Color3.fromRGB(200, 200, 200),
-        GLASS_BG_2 = Color3.fromRGB(230, 230, 230),
-        TEXT = Color3.fromRGB(30, 30, 30),
-        MUTED = Color3.fromRGB(100, 100, 100),
+        ACCENT = Color3.fromRGB(0, 122, 255),
+        GLASS_BG = Color3.fromRGB(215, 215, 222),
+        GLASS_BG_2 = Color3.fromRGB(245, 245, 250),
+        TEXT = Color3.fromRGB(25, 25, 30),
+        MUTED = Color3.fromRGB(95, 95, 105),
         BORDER = Color3.fromRGB(255, 255, 255),
-        Transparencia = 0.7
+        Transparencia = 0.2
     }
 }
 
 local TemaAtual = "Padrao"
 local C = Temas[TemaAtual]
 
--- Variáveis de Estado
+-- ==========================================
+-- ESTADO
+-- ==========================================
 local running = true
 local espEnabled = true
 local notificationsEnabled = true
 local knownFruits = {}
-local fruitObjects = {}
 local autoTravelEnabled = false
 local autoTravelToken = 0
 local flightSpeed = 250
 local detectionRange = 35000
-local isMinimized = false
 local autoHopEnabled = false
 local hopTimerValue = 15
+local hopToken = 0
 local isHopping = false
 
+-- funções declaradas antes para os callbacks da UI
+local scanAll, startAutoTravel, stopAutoTravel, clearESP
+local statusValue
+local function setStatus(t) if statusValue then statusValue.Text = t end end
+
 -- ==========================================
--- SISTEMA DE SALVAMENTO
+-- SALVAR / CARREGAR
 -- ==========================================
 local CONFIG_FILE = "TH_FruitNotifier_Config.json"
 local function saveSettings()
-    local data = {
-        esp = espEnabled,
-        notifications = notificationsEnabled,
-        speed = flightSpeed,
-        range = detectionRange,
-        hopTimer = hopTimerValue,
-        theme = TemaAtual
-    }
-    local success, encoded = pcall(function() return HttpService:JSONEncode(data) end)
-    if success and writefile then pcall(function() writefile(CONFIG_FILE, encoded) end) end
+    if not writefile then return end
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode({
+            esp = espEnabled, notifications = notificationsEnabled,
+            speed = flightSpeed, range = detectionRange,
+            hopTimer = hopTimerValue, theme = TemaAtual
+        })
+    end)
+    if ok then pcall(function() writefile(CONFIG_FILE, encoded) end) end
 end
 
 local function loadSettings()
-    if not isfile or not isfile(CONFIG_FILE) then return end
-    local success, content = pcall(function() return readfile(CONFIG_FILE) end)
-    if success and content then
-        local decodeSuccess, decoded = pcall(function() return HttpService:JSONDecode(content) end)
-        if decodeSuccess and decoded then
-            espEnabled = decoded.esp ~= nil and decoded.esp or true
-            notificationsEnabled = decoded.notifications ~= nil and decoded.notifications or true
-            flightSpeed = decoded.speed or 250
-            detectionRange = decoded.range or 35000
-            hopTimerValue = decoded.hopTimer or 15
-            TemaAtual = decoded.theme or "Padrao"
-            C = Temas[TemaAtual]
-        end
-    end
+    if not isfile or not readfile then return end
+    local okFile, exists = pcall(isfile, CONFIG_FILE)
+    if not okFile or not exists then return end
+    local ok, content = pcall(readfile, CONFIG_FILE)
+    if not ok or not content then return end
+    local okDec, d = pcall(function() return HttpService:JSONDecode(content) end)
+    if not okDec or type(d) ~= "table" then return end
+    if d.esp ~= nil then espEnabled = d.esp end
+    if d.notifications ~= nil then notificationsEnabled = d.notifications end
+    flightSpeed = tonumber(d.speed) or 250
+    detectionRange = tonumber(d.range) or 35000
+    hopTimerValue = math.clamp(tonumber(d.hopTimer) or 15, 5, 60)
+    if d.theme and Temas[d.theme] then TemaAtual = d.theme; C = Temas[TemaAtual] end
 end
 loadSettings()
 
-local oldGui = CoreGui:FindFirstChild(GUI_NAME)
-if oldGui then oldGui:Destroy() end
+-- ==========================================
+-- HELPERS
+-- ==========================================
+local parentGui = CoreGui
+if gethui then local ok, h = pcall(gethui); if ok and h then parentGui = h end end
+for _, p in ipairs({CoreGui, parentGui}) do
+    local old = p:FindFirstChild(GUI_NAME)
+    if old then old:Destroy() end
+end
 
-local function connect(signal, callback) return signal:Connect(callback) end
+local conns = {}
+local function connect(signal, cb)
+    local c = signal:Connect(cb)
+    table.insert(conns, c)
+    return c
+end
+
 local function make(className, properties, parent)
     local object = Instance.new(className)
     for property, value in pairs(properties) do object[property] = value end
@@ -121,426 +139,621 @@ local function make(className, properties, parent)
     return object
 end
 
+local function tw(obj, info, props)
+    pcall(function() TweenService:Create(obj, info, props):Play() end)
+end
+
+local themed, refreshers = {}, {}
+local function bind(obj, prop, key)
+    obj[prop] = C[key]
+    table.insert(themed, {obj, prop, key})
+    return obj
+end
+local function onTheme(fn)
+    table.insert(refreshers, fn)
+    fn(true)
+end
+
+local ord = 0
+local function O() ord = ord + 1; return ord end
+
+local function corner(parent, r) return make("UICorner", {CornerRadius = UDim.new(0, r)}, parent) end
+
+local function txt(parent, props, key)
+    props.BackgroundTransparency = 1
+    if props.TextXAlignment == nil then props.TextXAlignment = Enum.TextXAlignment.Left end
+    local l = make("TextLabel", props, parent)
+    if key then bind(l, "TextColor3", key) end
+    return l
+end
+
+local OFF_COLOR = Color3.fromRGB(70, 68, 92)
+local WHITE = Color3.new(1, 1, 1)
+local RED = Color3.fromRGB(255, 90, 90)
+local QUINT_OUT = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
 local blur = Instance.new("BlurEffect")
-blur.Size = 15
+blur.Size = 0
 blur.Parent = Lighting
 
-local flightTarget = Instance.new("Part")
-flightTarget.Name = "TH_Fruit_FlightTarget"
-flightTarget.Size = Vector3.new(1, 1, 1)
-flightTarget.Anchored = true
-flightTarget.CanCollide = false
-flightTarget.CanTouch = false
-flightTarget.Transparency = 1
-flightTarget.Parent = Workspace
+local flightTarget = make("Part", {
+    Name = "TH_Fruit_FlightTarget", Size = Vector3.new(1, 1, 1), Anchored = true,
+    CanCollide = false, CanTouch = false, Transparency = 1
+}, Workspace)
 
 -- ==========================================
--- INTERFACE PRINCIPAL
+-- JANELA PRINCIPAL
 -- ==========================================
-local gui = make("ScreenGui", {Name = GUI_NAME, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, IgnoreGuiInset = true}, CoreGui)
+local gui = make("ScreenGui", {Name = GUI_NAME, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, IgnoreGuiInset = true}, parentGui)
 
-local mainFrame = make("Frame", {Name = "MainWindow", Size = UDim2.fromOffset(500, 350), Position = UDim2.new(0.5, -250, 0.5, -175), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = C.Transparencia, BorderSizePixel = 0, Visible = true, ClipsDescendants = true, ZIndex = 5}, gui)
-make("UICorner", {CornerRadius = UDim.new(0, 12)}, mainFrame)
-make("UIStroke", {Color = C.BORDER, Transparency = 0.8, Thickness = 1}, mainFrame)
+local WIN_W, WIN_H = 520, 320
+local main = make("CanvasGroup", {
+    Name = "MainWindow", AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(WIN_W, WIN_H),
+    BackgroundTransparency = C.Transparencia, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 5
+}, gui)
+bind(main, "BackgroundColor3", "GLASS_BG")
+corner(main, 14)
+bind(make("UIStroke", {Transparency = 0.85, Thickness = 1}, main), "Color", "BORDER")
+local mainScale = make("UIScale", {Scale = 0.88}, main)
 
-local topbar = make("Frame", {Name = "Topbar", Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = C.GLASS_BG_2, BackgroundTransparency = 0.5, BorderSizePixel = 0}, mainFrame)
-make("UICorner", {CornerRadius = UDim.new(0, 12)}, topbar)
-make("Frame", {Size = UDim2.new(1, 0, 0, 15), Position = UDim2.new(0, 0, 1, -15), BackgroundColor3 = C.GLASS_BG_2, BackgroundTransparency = 0.5, BorderSizePixel = 0}, topbar)
+-- Topbar
+local topbar = make("Frame", {Name = "Topbar", Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, main)
+local logo = make("Frame", {Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(36, 36), BorderSizePixel = 0}, topbar)
+bind(logo, "BackgroundColor3", "ACCENT")
+corner(logo, 10)
+make("UIGradient", {Color = ColorSequence.new(WHITE, Color3.fromRGB(165, 165, 165)), Rotation = 45}, logo)
+make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "TH", TextColor3 = WHITE, TextSize = 14}, logo)
+txt(topbar, {Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(120, 18), Font = Enum.Font.GothamBold, Text = "TH Hub", TextSize = 14}, "TEXT")
+txt(topbar, {Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(120, 14), Font = Enum.Font.GothamSemibold, Text = "[Fruit Notifier]", TextSize = 10}, "MUTED")
 
-local titleText = make("TextLabel", {Position = UDim2.fromOffset(15, 0), Size = UDim2.new(1, -100, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "TH Fruit Notifier", TextColor3 = C.TEXT, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left}, topbar)
-local minimizeButton = make("TextButton", {Position = UDim2.new(1, -60, 0, 10), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "—", TextColor3 = C.MUTED, TextSize = 16}, topbar)
-local closeButton = make("TextButton", {Position = UDim2.new(1, -35, 0, 10), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextColor3 = C.MUTED, TextSize = 20}, topbar)
+local searchFrame = make("Frame", {Position = UDim2.new(0, 190, 0.5, -14), Size = UDim2.fromOffset(200, 28), BackgroundTransparency = 0.4, BorderSizePixel = 0}, topbar)
+bind(searchFrame, "BackgroundColor3", "GLASS_BG_2")
+corner(searchFrame, 14)
+bind(make("UIStroke", {Transparency = 0.9, Thickness = 1}, searchFrame), "Color", "BORDER")
+txt(searchFrame, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(16, 28), Font = Enum.Font.Gotham, Text = "🔍", TextSize = 11}, "MUTED")
+local searchBox = make("TextBox", {Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -38, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Search...", Text = "", TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, searchFrame)
+bind(searchBox, "TextColor3", "TEXT")
+bind(searchBox, "PlaceholderColor3", "MUTED")
 
-local sidebar = make("Frame", {Name = "Sidebar", Size = UDim2.new(0, 130, 1, -40), Position = UDim2.fromOffset(0, 40), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.5, BorderSizePixel = 0}, mainFrame)
+local minimizeButton = make("TextButton", {Position = UDim2.new(1, -62, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "—", TextSize = 14, AutoButtonColor = false}, topbar)
+bind(minimizeButton, "TextColor3", "MUTED")
+local closeButton = make("TextButton", {Position = UDim2.new(1, -34, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextSize = 20, AutoButtonColor = false}, topbar)
+bind(closeButton, "TextColor3", "MUTED")
 
-local function createTabBtn(text, yPos)
-    local btn = make("TextButton", {Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, yPos), BackgroundColor3 = C.GLASS_BG_2, BackgroundTransparency = 0.5, Font = Enum.Font.GothamBold, Text = text, TextColor3 = C.MUTED, TextSize = 12}, sidebar)
-    make("UICorner", {CornerRadius = UDim.new(0, 6)}, btn)
-    return btn
+for _, b in ipairs({minimizeButton, closeButton}) do
+    connect(b.MouseEnter, function() tw(b, TweenInfo.new(0.15), {TextColor3 = (b == closeButton) and RED or C.TEXT}) end)
+    connect(b.MouseLeave, function() tw(b, TweenInfo.new(0.15), {TextColor3 = C.MUTED}) end)
 end
 
-local tabFruitBtn = createTabBtn("Fruits", 10)
-local tabHopBtn = createTabBtn("Hop", 50)
-local tabJobBtn = createTabBtn("Job ID", 90)
-local tabThemeBtn = createTabBtn("Temas", 130)
+local topLine = make("Frame", {Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, main)
+bind(topLine, "BackgroundColor3", "BORDER")
+local sideLine = make("Frame", {Position = UDim2.fromOffset(140, 57), Size = UDim2.new(0, 1, 1, -57), BackgroundTransparency = 0.94, BorderSizePixel = 0}, main)
+bind(sideLine, "BackgroundColor3", "BORDER")
 
-tabFruitBtn.BackgroundColor3 = C.ACCENT
-tabFruitBtn.TextColor3 = C.TEXT
+-- Sidebar
+local sidebar = make("Frame", {Name = "Sidebar", Position = UDim2.fromOffset(0, 57), Size = UDim2.new(0, 140, 1, -57), BackgroundTransparency = 1}, main)
+local nav = make("Frame", {Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1}, sidebar)
+make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
+make("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6)}, nav)
 
-local contentFruit = make("Frame", {Size = UDim2.new(1, -130, 1, -40), Position = UDim2.fromOffset(130, 40), BackgroundColor3 = C.GLASS_BG_2, BackgroundTransparency = 0.7, BorderSizePixel = 0}, mainFrame)
-make("UICorner", {CornerRadius = UDim.new(0, 12)}, contentFruit)
+local function navLabel(text)
+    txt(nav, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold, Text = text, TextSize = 9, LayoutOrder = O()}, "ACCENT")
+end
 
-local contentHop = make("Frame", {Size = UDim2.new(1, -130, 1, -40), Position = UDim2.fromOffset(130, 40), BackgroundColor3 = C.GLASS_BG_2, BackgroundTransparency = 0.7, BorderSizePixel = 0, Visible = false}, mainFrame)
-make("UICorner", {CornerRadius = UDim.new(0, 12)}, contentHop)
-
-local contentJob = make("Frame", {Size = UDim2.new(1, -130, 1, -40), Position = UDim2.fromOffset(130, 40), BackgroundColor3 = C.GLASS_BG_2, BackgroundTransparency = 0.7, BorderSizePixel = 0, Visible = false}, mainFrame)
-make("UICorner", {CornerRadius = UDim.new(0, 12)}, contentJob)
-
-local contentTheme = make("Frame", {Size = UDim2.new(1, -130, 1, -40), Position = UDim2.fromOffset(130, 40), BackgroundColor3 = C.GLASS_BG_2, BackgroundTransparency = 0.7, BorderSizePixel = 0, Visible = false}, mainFrame)
-make("UICorner", {CornerRadius = UDim.new(0, 12)}, contentTheme)
+-- Perfil
+local profile = make("Frame", {Position = UDim2.new(0, 8, 1, -52), Size = UDim2.new(1, -16, 0, 44), BackgroundTransparency = 0.4, BorderSizePixel = 0}, sidebar)
+bind(profile, "BackgroundColor3", "GLASS_BG_2")
+corner(profile, 10)
+local avatar = make("ImageLabel", {Position = UDim2.fromOffset(7, 7), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 0.5, BorderSizePixel = 0, Image = ""}, profile)
+bind(avatar, "BackgroundColor3", "ACCENT")
+corner(avatar, 15)
+txt(profile, {Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -48, 0, 16), Font = Enum.Font.GothamBold, Text = LocalPlayer.DisplayName, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+txt(profile, {Position = UDim2.fromOffset(44, 23), Size = UDim2.new(1, -48, 0, 14), Font = Enum.Font.Gotham, Text = "Online", TextSize = 9}, "MUTED")
+task.spawn(function()
+    local ok, img = pcall(function()
+        return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+    end)
+    if ok and img and avatar.Parent then avatar.Image = img end
+end)
 
 -- ==========================================
--- DYNAMIC ISLAND (NÃO ARRASTÁVEL)
+-- PÁGINAS E ABAS
 -- ==========================================
-local dynamicIsland = make("Frame", {Name = "DynamicIsland", Size = UDim2.fromOffset(160, 40), Position = UDim2.new(0.5, -80, 0, 10), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.2, BorderSizePixel = 0, Visible = false, ZIndex = 10, Active = true}, gui)
-make("UICorner", {CornerRadius = UDim.new(1, 0)}, dynamicIsland)
-make("UIStroke", {Color = C.ACCENT, Transparency = 0.3, Thickness = 1.5}, dynamicIsland)
+local function createPage()
+    local page = make("ScrollingFrame", {
+        Position = UDim2.fromOffset(141, 57), Size = UDim2.new(1, -141, 1, -57),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
+        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false
+    }, main)
+    bind(page, "ScrollBarImageColor3", "ACCENT")
+    make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, page)
+    make("UIPadding", {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14)}, page)
+    return page
+end
 
-local islandText = make("TextLabel", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "TH Hub", TextColor3 = C.TEXT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 11}, dynamicIsland)
-local islandClickArea = make("TextButton", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "", ZIndex = 12}, dynamicIsland)
+local pageFruit, pageHop, pageJob, pageTheme = createPage(), createPage(), createPage(), createPage()
 
--- ==========================================
--- LÓGICA DE MINIMIZAR
--- ==========================================
-local tweenInfo = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-function toggleMinimize()
-    isMinimized = not isMinimized
-    
-    if isMinimized then
-        TweenService:Create(blur, TweenInfo.new(0.3), {Size = 0}):Play()
-        
-        local shrinkTween = TweenService:Create(mainFrame, tweenInfo, {
-            Size = UDim2.fromOffset(160, 40), 
-            Position = dynamicIsland.Position, 
-            BackgroundTransparency = 1
-        })
-        shrinkTween:Play()
-        
-        shrinkTween.Completed:Connect(function()
-            mainFrame.Visible = false
-            dynamicIsland.Visible = true
-        end)
-    else
-        dynamicIsland.Visible = false
-        mainFrame.Visible = true
-        TweenService:Create(blur, TweenInfo.new(0.3), {Size = 15}):Play()
-        
-        TweenService:Create(mainFrame, tweenInfo, {
-            Size = UDim2.fromOffset(500, 350), 
-            Position = UDim2.new(0.5, -250, 0.5, -175), 
-            BackgroundTransparency = C.Transparencia
-        }):Play()
-        
-        task.delay(0.25, function()
-            topbar.Visible = true
-            sidebar.Visible = true
-            if tabFruitBtn.BackgroundColor3 == C.ACCENT then contentFruit.Visible = true
-            elseif tabHopBtn.BackgroundColor3 == C.ACCENT then contentHop.Visible = true
-            elseif tabJobBtn.BackgroundColor3 == C.ACCENT then contentJob.Visible = true
-            else contentTheme.Visible = true end
-            
-            mainFrame.UIStroke.Color = C.BORDER
-            mainFrame.UIStroke.Transparency = 0.8
-        end)
+local tabs, currentTab = {}, 1
+local function paintTabs(instant)
+    local info = instant and TweenInfo.new(0) or TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    for i, t in ipairs(tabs) do
+        local active = (i == currentTab)
+        tw(t.btn, info, {BackgroundColor3 = C.ACCENT, BackgroundTransparency = active and 0.85 or 1})
+        tw(t.bar, info, {BackgroundColor3 = C.ACCENT, BackgroundTransparency = active and 0 or 1})
+        tw(t.icon, info, {TextColor3 = active and C.ACCENT or C.MUTED})
+        tw(t.label, info, {TextColor3 = active and C.TEXT or C.MUTED})
     end
 end
 
-connect(minimizeButton.MouseButton1Click, toggleMinimize)
-connect(islandClickArea.MouseButton1Click, function() if isMinimized then toggleMinimize() end end)
-
--- ==========================================
--- ARRASTAR JANELA GRANDE
--- ==========================================
-local dragging, dragStart, startPos = false, nil, nil
-connect(topbar.InputBegan, function(input) 
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
-        dragging = true; dragStart = input.Position; startPos = mainFrame.Position 
-    end 
-end)
-connect(UserInputService.InputChanged, function(input)
-    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - dragStart
-        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-    end
-end)
-connect(UserInputService.InputEnded, function(input) 
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 
-        dragging = false 
-    end 
-end)
-
--- ==========================================
--- TABS (TROCA DE CONTEÚDO)
--- ==========================================
-local function switchTab(tabToShow)
-    contentFruit.Visible = false; contentHop.Visible = false; contentJob.Visible = false; contentTheme.Visible = false
-    tabFruitBtn.BackgroundColor3 = C.GLASS_BG_2; tabFruitBtn.TextColor3 = C.MUTED
-    tabHopBtn.BackgroundColor3 = C.GLASS_BG_2; tabHopBtn.TextColor3 = C.MUTED
-    tabJobBtn.BackgroundColor3 = C.GLASS_BG_2; tabJobBtn.TextColor3 = C.MUTED
-    tabThemeBtn.BackgroundColor3 = C.GLASS_BG_2; tabThemeBtn.TextColor3 = C.MUTED
-    
-    if tabToShow == contentFruit then contentFruit.Visible = true; tabFruitBtn.BackgroundColor3 = C.ACCENT; tabFruitBtn.TextColor3 = C.TEXT
-    elseif tabToShow == contentHop then contentHop.Visible = true; tabHopBtn.BackgroundColor3 = C.ACCENT; tabHopBtn.TextColor3 = C.TEXT
-    elseif tabToShow == contentJob then contentJob.Visible = true; tabJobBtn.BackgroundColor3 = C.ACCENT; tabJobBtn.TextColor3 = C.TEXT
-    else contentTheme.Visible = true; tabThemeBtn.BackgroundColor3 = C.ACCENT; tabThemeBtn.TextColor3 = C.TEXT end
-end
-connect(tabFruitBtn.MouseButton1Click, function() switchTab(contentFruit) end)
-connect(tabHopBtn.MouseButton1Click, function() switchTab(contentHop) end)
-connect(tabJobBtn.MouseButton1Click, function() switchTab(contentJob) end)
-connect(tabThemeBtn.MouseButton1Click, function() switchTab(contentTheme) end)
-
--- ==========================================
--- FUNÇÃO DE MUDAR TEMA (ANIMAÇÃO)
--- ==========================================
-local function AplicarTema(nomeTema)
-    TemaAtual = nomeTema
-    C = Temas[nomeTema]
-    saveSettings()
-
-    local tInfo = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    
-    -- Animação das cores do fundo e bordas
-    TweenService:Create(mainFrame, tInfo, {BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = C.Transparencia}):Play()
-    TweenService:Create(topbar, tInfo, {BackgroundColor3 = C.GLASS_BG_2}):Play()
-    TweenService:Create(sidebar, tInfo, {BackgroundColor3 = C.GLASS_BG}):Play()
-    TweenService:Create(contentFruit, tInfo, {BackgroundColor3 = C.GLASS_BG_2}):Play()
-    TweenService:Create(contentHop, tInfo, {BackgroundColor3 = C.GLASS_BG_2}):Play()
-    TweenService:Create(contentJob, tInfo, {BackgroundColor3 = C.GLASS_BG_2}):Play()
-    TweenService:Create(contentTheme, tInfo, {BackgroundColor3 = C.GLASS_BG_2}):Play()
-    
-    -- Textos e Botões
-    TweenService:Create(titleText, tInfo, {TextColor3 = C.TEXT}):Play()
-    TweenService:Create(minimizeButton, tInfo, {TextColor3 = C.MUTED}):Play()
-    TweenService:Create(closeButton, tInfo, {TextColor3 = C.MUTED}):Play()
-    TweenService:Create(islandText, tInfo, {TextColor3 = C.TEXT}):Play()
-    TweenService:Create(dynamicIsland, tInfo, {BackgroundColor3 = C.GLASS_BG}):Play()
-    
-    -- Atualiza a cor de destaque de todos os botões da sidebar
-    for _, btn in ipairs({tabFruitBtn, tabHopBtn, tabJobBtn, tabThemeBtn}) do
-        if btn.BackgroundColor3 == C.ACCENT then -- Se for o ativo, muda pra nova cor
-            TweenService:Create(btn, tInfo, {BackgroundColor3 = C.ACCENT}):Play()
+local function setTab(i, instant)
+    currentTab = i
+    for idx, t in ipairs(tabs) do
+        if idx == i then
+            if not t.page.Visible then
+                t.page.Visible = true
+                if not instant then
+                    t.page.Position = UDim2.fromOffset(155, 57)
+                    tw(t.page, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2.fromOffset(141, 57)})
+                end
+            end
         else
-            TweenService:Create(btn, tInfo, {BackgroundColor3 = C.GLASS_BG_2, TextColor3 = C.MUTED}):Play()
+            t.page.Visible = false
         end
     end
-    
-    -- Atualiza a borda principal
-    TweenService:Create(mainFrame.UIStroke, tInfo, {Color = C.BORDER}):Play()
-    TweenService:Create(dynamicIsland.UIStroke, tInfo, {Color = C.ACCENT}):Play()
+    paintTabs(instant)
 end
 
+local function createTab(icon, text, page)
+    local idx = #tabs + 1
+    local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = O()}, nav)
+    corner(btn, 8)
+    local bar = make("Frame", {Position = UDim2.new(0, 0, 0.5, -8), Size = UDim2.fromOffset(3, 16), BorderSizePixel = 0, BackgroundTransparency = 1}, btn)
+    corner(bar, 2)
+    local ic = txt(btn, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(22, 30), Font = Enum.Font.Gotham, Text = icon, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center}, nil)
+    local lb = txt(btn, {Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -40, 1, 0), Font = Enum.Font.GothamSemibold, Text = text, TextSize = 12}, nil)
+    table.insert(tabs, {btn = btn, bar = bar, icon = ic, label = lb, page = page, text = text})
+    connect(btn.MouseButton1Click, function() setTab(idx, false) end)
+end
+
+navLabel("FRUIT NOTIFIER")
+createTab("🍎", "Fruits", pageFruit)
+createTab("🔁", "Hop Settings", pageHop)
+createTab("🆔", "Job ID", pageJob)
+navLabel("HUB")
+createTab("🎨", "Temas", pageTheme)
+onTheme(paintTabs)
+
 -- ==========================================
--- COMPONENTES (TOGGLES, ETC)
+-- COMPONENTES
 -- ==========================================
-local function createToggle(parent, yPos, title, desc, initialState, callback)
-    local btnFrame = make("Frame", {Size = UDim2.new(1, -20, 0, 50), Position = UDim2.fromOffset(10, yPos), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.4, BorderSizePixel = 0}, parent)
-    make("UICorner", {CornerRadius = UDim.new(0, 8)}, btnFrame)
-    make("TextLabel", {Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -60, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamSemibold, Text = title, TextColor3 = C.TEXT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, btnFrame)
-    make("TextLabel", {Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -60, 0, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = desc, TextColor3 = C.MUTED, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}, btnFrame)
-    local switchBg = make("Frame", {Position = UDim2.new(1, -45, 0.5, -12), Size = UDim2.fromOffset(40, 24), BackgroundColor3 = initialState and C.ACCENT or Color3.fromRGB(80, 80, 90), BackgroundTransparency = 0.3, BorderSizePixel = 0}, btnFrame)
-    make("UICorner", {CornerRadius = UDim.new(1, 0)}, switchBg)
-    local switchDot = make("Frame", {Position = initialState and UDim2.new(1, -20, 0.5, -8) or UDim2.fromOffset(4, 8), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = C.TEXT, BorderSizePixel = 0, ZIndex = 2}, switchBg)
-    make("UICorner", {CornerRadius = UDim.new(1, 0)}, switchDot)
-    local clickArea = make("TextButton", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = ""}, btnFrame)
-    local state = initialState
-    connect(clickArea.MouseButton1Click, function()
+local function pageTitle(parent, text)
+    txt(parent, {Size = UDim2.new(1, 0, 0, 30), Font = Enum.Font.GothamBold, Text = text, TextSize = 18, LayoutOrder = O()}, "TEXT")
+end
+
+local function sectionHeader(parent, text)
+    local f = make("Frame", {Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = O()}, parent)
+    local bar = make("Frame", {Size = UDim2.fromOffset(3, 12), Position = UDim2.fromOffset(0, 3), BorderSizePixel = 0}, f)
+    bind(bar, "BackgroundColor3", "ACCENT")
+    corner(bar, 2)
+    local w = TextService:GetTextSize(text, 10, Enum.Font.GothamBold, Vector2.new(400, 20)).X
+    txt(f, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(w + 4, 18), Font = Enum.Font.GothamBold, Text = text, TextSize = 10}, "TEXT")
+    local line = make("Frame", {Position = UDim2.new(0, w + 22, 0, 9), Size = UDim2.new(1, -(w + 22), 0, 1), BackgroundTransparency = 0.9, BorderSizePixel = 0}, f)
+    bind(line, "BackgroundColor3", "BORDER")
+end
+
+local function newCard(parent, height)
+    local f = make("Frame", {Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 0.35, BorderSizePixel = 0, LayoutOrder = O()}, parent)
+    bind(f, "BackgroundColor3", "GLASS_BG_2")
+    corner(f, 10)
+    bind(make("UIStroke", {Transparency = 0.9, Thickness = 1}, f), "Color", "BORDER")
+    return f
+end
+
+local function iconBox(card, glyph)
+    local box = make("Frame", {Position = UDim2.new(0, 10, 0.5, -16), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 0.82, BorderSizePixel = 0}, card)
+    bind(box, "BackgroundColor3", "ACCENT")
+    corner(box, 8)
+    txt(box, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.Gotham, Text = glyph, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center}, "ACCENT")
+end
+
+local function cardTexts(card, title, desc, rightReserve)
+    txt(card, {Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -(52 + rightReserve), 0, 16), Font = Enum.Font.GothamBold, Text = title, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+    txt(card, {Position = UDim2.fromOffset(52, 27), Size = UDim2.new(1, -(52 + rightReserve), 0, 14), Font = Enum.Font.Gotham, Text = desc, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd}, "MUTED")
+end
+
+local function createToggle(parent, glyph, title, desc, initial, callback)
+    local card = newCard(parent, 50)
+    iconBox(card, glyph)
+    cardTexts(card, title, desc, 64)
+    local bg = make("Frame", {Position = UDim2.new(1, -54, 0.5, -11), Size = UDim2.fromOffset(42, 22), BorderSizePixel = 0}, card)
+    corner(bg, 11)
+    local dot = make("Frame", {Size = UDim2.fromOffset(16, 16), BackgroundColor3 = WHITE, BorderSizePixel = 0}, bg)
+    corner(dot, 8)
+    local state = initial
+    local function paint(instant)
+        local info = instant and TweenInfo.new(0) or TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        tw(bg, info, {BackgroundColor3 = state and C.ACCENT or OFF_COLOR})
+        tw(dot, info, {Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)})
+    end
+    onTheme(paint)
+    local click = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, card)
+    connect(click.MouseButton1Click, function()
         state = not state
-        local tInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        TweenService:Create(switchBg, tInfo, {BackgroundColor3 = state and C.ACCENT or Color3.fromRGB(80, 80, 90)}):Play()
-        TweenService:Create(switchDot, tInfo, {Position = state and UDim2.new(1, -20, 0.5, -8) or UDim2.fromOffset(4, 8)}):Play()
-        callback(state); saveSettings()
+        paint(false)
+        callback(state)
+        saveSettings()
     end)
-    return btnFrame
+end
+
+local function createInfoCard(parent, glyph, title, desc, value)
+    local card = newCard(parent, 50)
+    iconBox(card, glyph)
+    cardTexts(card, title, desc, 160)
+    return txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(150, 50), Font = Enum.Font.GothamBold, Text = value, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd}, "ACCENT")
 end
 
 -- ==========================================
--- CONTEÚDO: FRUITS
+-- PÁGINA: FRUITS
 -- ==========================================
-createToggle(contentFruit, 10, "Fruit ESP", "Mostra o nome da fruta pelo mapa", espEnabled, function(state) espEnabled = state; if not espEnabled then for _, obj in ipairs(Workspace:GetChildren()) do local handle = obj:FindFirstChild("Handle", true); if handle and handle:FindFirstChild("THFruitESP") then handle.THFruitESP:Destroy() end end else scanAll() end end)
-createToggle(contentFruit, 70, "Alertas", "Envia notificação ao encontrar fruta", notificationsEnabled, function(state) notificationsEnabled = state end)
-createToggle(contentFruit, 130, "Auto Travel", "Voa automaticamente até as frutas", autoTravelEnabled, function(state) if state ~= autoTravelEnabled then startAutoTravel() end end)
+pageTitle(pageFruit, "Fruits")
+sectionHeader(pageFruit, "DETECÇÃO")
+createToggle(pageFruit, "👁", "Fruit ESP", "Mostra o nome da fruta pelo mapa", espEnabled, function(s)
+    espEnabled = s
+    if s then scanAll() else clearESP() end
+end)
+createToggle(pageFruit, "🔔", "Alertas", "Envia notificação ao encontrar fruta", notificationsEnabled, function(s) notificationsEnabled = s end)
+createToggle(pageFruit, "✈", "Auto Travel", "Voa automaticamente até as frutas", autoTravelEnabled, function(s)
+    if s then startAutoTravel() else stopAutoTravel() end
+end)
 
-local inputFrame = make("Frame", {Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 190), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.4, BorderSizePixel = 0}, contentFruit)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, inputFrame)
-make("TextLabel", {Size = UDim2.fromOffset(60, 30), Position = UDim2.fromOffset(5, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "Velocidade:", TextColor3 = C.MUTED, TextSize = 10}, inputFrame)
-local speedButton = make("TextButton", {Size = UDim2.fromOffset(60, 30), Position = UDim2.fromOffset(65, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(flightSpeed), TextColor3 = C.ACCENT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, inputFrame)
-local speedMenu = make("Frame", {Size = UDim2.fromOffset(60, 120), Position = UDim2.new(1, -70, 0, 190), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.2, BorderSizePixel = 0, Visible = false, ZIndex = 20}, contentFruit)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, speedMenu)
-make("UIStroke", {Color = C.ACCENT, Transparency = 0.5, Thickness = 1}, speedMenu)
-make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, speedMenu)
-for i, spd in ipairs({200, 270, 300, 350, 300}) do
-    local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 0.9, Font = Enum.Font.GothamSemibold, Text = tostring(spd), TextColor3 = C.TEXT, TextSize = 11, LayoutOrder = i}, speedMenu)
-    connect(btn.MouseButton1Click, function() flightSpeed = spd; speedButton.Text = tostring(spd); speedMenu.Visible = false; saveSettings() end)
+sectionHeader(pageFruit, "CONFIGURAÇÕES")
+do -- velocidade
+    local card = newCard(pageFruit, 50)
+    iconBox(card, "⚡")
+    cardTexts(card, "Velocidade", "Do Auto Travel", 170)
+    local holder = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(150, 24), BackgroundTransparency = 1}, card)
+    make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center}, holder)
+    local btns = {}
+    local function paintSpeed(instant)
+        local info = instant and TweenInfo.new(0) or TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        for spd, b in pairs(btns) do
+            local sel = (spd == flightSpeed)
+            tw(b, info, {BackgroundColor3 = sel and C.ACCENT or C.GLASS_BG, TextColor3 = sel and WHITE or C.MUTED})
+        end
+    end
+    for i, spd in ipairs({200, 270, 300, 350}) do
+        local b = make("TextButton", {Size = UDim2.fromOffset(34, 24), BackgroundTransparency = 0.2, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = tostring(spd), TextSize = 10, AutoButtonColor = false, LayoutOrder = i}, holder)
+        corner(b, 6)
+        btns[spd] = b
+        connect(b.MouseButton1Click, function() flightSpeed = spd; paintSpeed(false); saveSettings() end)
+    end
+    onTheme(paintSpeed)
 end
-connect(speedButton.MouseButton1Click, function() speedMenu.Visible = not speedMenu.Visible end)
 
-local rangeFrame = make("Frame", {Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 225), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.4, BorderSizePixel = 0}, contentFruit)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, rangeFrame)
-make("TextLabel", {Size = UDim2.fromOffset(60, 30), Position = UDim2.fromOffset(5, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "Alcance:", TextColor3 = C.MUTED, TextSize = 10}, rangeFrame)
-local rangeBox = make("TextBox", {Size = UDim2.new(1, -65, 1, 0), Position = UDim2.fromOffset(60, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(detectionRange), TextColor3 = C.TEXT, TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, rangeFrame)
-connect(rangeBox.FocusLost, function() local val = tonumber(rangeBox.Text); detectionRange = math.clamp(val or 35000, 1000, 100000); rangeBox.Text = tostring(detectionRange); scanAll(); saveSettings() end)
-
-local list = make("ScrollingFrame", {Position = UDim2.fromOffset(10, 260), Size = UDim2.new(1, -20, 1, -270), BackgroundTransparency = 1, ScrollBarThickness = 2, ScrollBarImageColor3 = C.ACCENT, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y}, contentFruit)
-make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, list)
-
--- ==========================================
--- CONTEÚDO: HOP
--- ==========================================
-local hopToggleFrame = make("Frame", {Size = UDim2.new(1, -20, 0, 50), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.4, BorderSizePixel = 0}, contentHop)
-make("UICorner", {CornerRadius = UDim.new(0, 8)}, hopToggleFrame)
-make("TextLabel", {Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -60, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamSemibold, Text = "Auto Hop Fruit", TextColor3 = C.TEXT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, hopToggleFrame)
-make("TextLabel", {Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -60, 0, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "Troca de servidor automaticamente", TextColor3 = C.MUTED, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}, hopToggleFrame)
-local hopSwitchBg = make("Frame", {Position = UDim2.new(1, -45, 0.5, -12), Size = UDim2.fromOffset(40, 24), BackgroundColor3 = Color3.fromRGB(80, 80, 90), BackgroundTransparency = 0.3, BorderSizePixel = 0}, hopToggleFrame)
-make("UICorner", {CornerRadius = UDim.new(1, 0)}, hopSwitchBg)
-local hopSwitchDot = make("Frame", {Position = UDim2.fromOffset(4, 8), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = C.TEXT, BorderSizePixel = 0, ZIndex = 2}, hopSwitchBg)
-make("UICorner", {CornerRadius = UDim.new(1, 0)}, hopSwitchDot)
-local hopClickArea = make("TextButton", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = ""}, hopToggleFrame)
-
-local sliderFrame = make("Frame", {Size = UDim2.new(1, -20, 0, 60), Position = UDim2.fromOffset(10, 70), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.4, BorderSizePixel = 0}, contentHop)
-make("UICorner", {CornerRadius = UDim.new(0, 8)}, sliderFrame)
-make("TextLabel", {Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -20, 0, 20), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "Tempo de troca de servidor (Segundos):", TextColor3 = C.TEXT, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left}, sliderFrame)
-local hopTimeText = make("TextLabel", {Position = UDim2.new(1, -40, 0, 5), Size = UDim2.fromOffset(30, 20), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(hopTimerValue), TextColor3 = C.ACCENT, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right}, sliderFrame)
-local sliderBg = make("Frame", {Size = UDim2.new(1, -20, 0, 6), Position = UDim2.fromOffset(10, 35), BackgroundColor3 = Color3.fromRGB(60, 60, 70), BorderSizePixel = 0}, sliderFrame)
-make("UICorner", {CornerRadius = UDim.new(1, 0)}, sliderBg)
-local sliderFill = make("Frame", {Size = UDim2.new((hopTimerValue - 5) / 55, 0, 1, 0), BackgroundColor3 = C.ACCENT, BorderSizePixel = 0}, sliderBg)
-make("UICorner", {CornerRadius = UDim.new(1, 0)}, sliderFill)
-local sliderKnob = make("Frame", {Size = UDim2.fromOffset(14, 14), Position = UDim2.new((hopTimerValue - 5) / 55, -7, 0.5, -7), BackgroundColor3 = C.TEXT, BorderSizePixel = 0, ZIndex = 2}, sliderBg)
-make("UICorner", {CornerRadius = UDim.new(1, 0)}, sliderKnob)
-make("UIStroke", {Color = C.ACCENT, Thickness = 2}, sliderKnob)
-
-local isDraggingSlider = false
-local function updateSlider(input)
-    local relX = math.clamp(input.Position.X - sliderBg.AbsolutePosition.X, 0, sliderBg.AbsoluteSize.X)
-    local percent = relX / sliderBg.AbsoluteSize.X
-    hopTimerValue = math.floor(5 + (percent * 55))
-    sliderFill.Size = UDim2.new(percent, 0, 1, 0)
-    sliderKnob.Position = UDim2.new(percent, -7, 0.5, -7)
-    hopTimeText.Text = tostring(hopTimerValue)
+do -- alcance
+    local card = newCard(pageFruit, 50)
+    iconBox(card, "📡")
+    cardTexts(card, "Alcance", "Distância máxima (studs)", 100)
+    local box = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(80, 26), BackgroundTransparency = 0.2, BorderSizePixel = 0}, card)
+    bind(box, "BackgroundColor3", "GLASS_BG")
+    corner(box, 6)
+    local rangeBox = make("TextBox", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(detectionRange), TextSize = 11, ClearTextOnFocus = false}, box)
+    bind(rangeBox, "TextColor3", "TEXT")
+    connect(rangeBox.FocusLost, function()
+        detectionRange = math.clamp(tonumber(rangeBox.Text) or 35000, 1000, 100000)
+        rangeBox.Text = tostring(detectionRange)
+        scanAll(); saveSettings()
+    end)
 end
-connect(sliderKnob.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then isDraggingSlider = true end end)
-connect(sliderBg.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then isDraggingSlider = true; updateSlider(input) end end)
-connect(UserInputService.InputChanged, function(input) if isDraggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then updateSlider(input) end end)
-connect(UserInputService.InputEnded, function(input) if isDraggingSlider and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then isDraggingSlider = false; saveSettings() end end)
 
+sectionHeader(pageFruit, "STATUS")
+statusValue = createInfoCard(pageFruit, "📊", "Script Status", "O que o script está fazendo", "Parado")
+local countValue = createInfoCard(pageFruit, "🍎", "Fruits In Server", "Frutas no chão agora", "Nenhuma")
+
+sectionHeader(pageFruit, "FRUTAS ENCONTRADAS")
+local fruitList = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, pageFruit)
+make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, fruitList)
+
+-- ==========================================
+-- PÁGINA: HOP
+-- ==========================================
+local hopStatus
 local function performServerHop()
     if isHopping then return end
     isHopping = true
-    local success = false
-    local opts = Instance.new("TeleportOptions")
-    opts.ShouldReserveServer = false
-    pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer, opts); success = true end)
-    if not success then LocalPlayer:Kick("Falha ao pular de servidor.") end
+    if hopStatus then hopStatus.Text = "Trocando de servidor..." end
+    local ok = pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+    if not ok and hopStatus then hopStatus.Text = "Falha ao trocar" end
+    task.delay(10, function() isHopping = false end)
 end
 
-connect(hopClickArea.MouseButton1Click, function()
-    autoHopEnabled = not autoHopEnabled
-    local tInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    TweenService:Create(hopSwitchBg, tInfo, {BackgroundColor3 = autoHopEnabled and C.ACCENT or Color3.fromRGB(80, 80, 90)}):Play()
-    TweenService:Create(hopSwitchDot, tInfo, {Position = autoHopEnabled and UDim2.new(1, -20, 0.5, -8) or UDim2.fromOffset(4, 8)}):Play()
-    if autoHopEnabled then
-        task.spawn(function() while autoHopEnabled and running do task.wait(hopTimerValue); if autoHopEnabled and running then performServerHop() end end end)
-    end
-    saveSettings()
-end)
-
--- ==========================================
--- CONTEÚDO: JOB ID
--- ==========================================
-make("TextLabel", {Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 20), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "Inserir Job ID", TextColor3 = C.TEXT, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left}, contentJob)
-
-local jobIdBox = make("TextBox", {
-    Size = UDim2.new(1, -20, 0, 40),
-    Position = UDim2.fromOffset(10, 60),
-    BackgroundColor3 = C.GLASS_BG,
-    BackgroundTransparency = 0.4,
-    Font = Enum.Font.Gotham,
-    PlaceholderText = "Cole o ID do servidor aqui...",
-    Text = "",
-    TextColor3 = C.TEXT,
-    TextSize = 12,
-    ClearTextOnFocus = false
-}, contentJob)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, jobIdBox)
-make("UIStroke", {Color = C.BORDER, Transparency = 0.8, Thickness = 1}, jobIdBox)
-
-local goButton = make("TextButton", {
-    Size = UDim2.new(1, -20, 0, 40),
-    Position = UDim2.fromOffset(10, 115),
-    BackgroundColor3 = C.ACCENT,
-    BackgroundTransparency = 0.2,
-    Font = Enum.Font.GothamBold,
-    Text = "Ir para Servidor",
-    TextColor3 = C.TEXT,
-    TextSize = 14
-}, contentJob)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, goButton)
-
-local statusText = make("TextLabel", {
-    Size = UDim2.new(1, -20, 0, 20),
-    Position = UDim2.fromOffset(10, 165),
-    BackgroundTransparency = 1,
-    Font = Enum.Font.Gotham,
-    Text = "",
-    TextColor3 = C.MUTED,
-    TextSize = 11,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, contentJob)
-
-connect(goButton.MouseButton1Click, function()
-    local jobId = jobIdBox.Text
-    if jobId and jobId ~= "" then
-        statusText.Text = "Teleportando..."
-        statusText.TextColor3 = C.ACCENT
-        
-        local success, err = pcall(function()
-            local opts = Instance.new("TeleportOptions")
-            opts.ServerInstanceId = jobId
-            TeleportService:TeleportAsync(game.PlaceId, {LocalPlayer}, opts)
-        end)
-        
-        if not success then
-            statusText.Text = "Erro: ID inválido ou servidor cheio."
-            statusText.TextColor3 = RED
+local function startHopLoop()
+    hopToken = hopToken + 1
+    local my = hopToken
+    task.spawn(function()
+        while running and autoHopEnabled and my == hopToken do
+            for t = hopTimerValue, 1, -1 do
+                if not (running and autoHopEnabled and my == hopToken) then return end
+                if hopStatus then hopStatus.Text = "Próximo hop em " .. t .. "s" end
+                task.wait(1)
+            end
+            if running and autoHopEnabled and my == hopToken then performServerHop() end
         end
-    else
-        statusText.Text = "Por favor, cole um Job ID."
-        statusText.TextColor3 = RED
-    end
-end)
-
--- ==========================================
--- CONTEÚDO: TEMAS (NOVA ABA)
--- ==========================================
-make("TextLabel", {Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "Aparência do Hub", TextColor3 = C.TEXT, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left}, contentTheme)
-
-local temasParaUI = {
-    {Nome = "Padrão", ID = "Padrao"},
-    {Nome = "Neon Verde", ID = "NeonVerde"},
-    {Nome = "Cyberpunk", ID = "Cyberpunk"},
-    {Nome = "iOS Liquid Glass", ID = "iOS_Liquid"}
-}
-
-for i, tema in ipairs(temasParaUI) do
-    local btn = make("TextButton", {
-        Size = UDim2.new(1, -20, 0, 45),
-        Position = UDim2.fromOffset(10, 20 + (i * 55)),
-        BackgroundColor3 = C.GLASS_BG,
-        BackgroundTransparency = 0.4,
-        Font = Enum.Font.GothamBold,
-        Text = tema.Nome,
-        TextColor3 = C.TEXT,
-        TextSize = 12
-    }, contentTheme)
-    make("UICorner", {CornerRadius = UDim.new(0, 8)}, btn)
-    
-    -- Bolinha de cor do tema ao lado
-    local dot = make("Frame", {Position = UDim2.new(1, -25, 0.5, -6), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Temas[tema.ID].ACCENT, BorderSizePixel = 0}, btn)
-    make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
-    
-    connect(btn.MouseButton1Click, function()
-        AplicarTema(tema.ID)
-        -- Reaplica as cores nos botões da interface
-        for _, b in ipairs({tabFruitBtn, tabHopBtn, tabJobBtn, tabThemeBtn}) do
-            if b.BackgroundColor3 == C.ACCENT then TweenService:Create(b, TweenInfo.new(0.5), {BackgroundColor3 = C.ACCENT, TextColor3 = C.TEXT}):Play()
-            else TweenService:Create(b, TweenInfo.new(0.5), {BackgroundColor3 = C.GLASS_BG_2, TextColor3 = C.MUTED}):Play() end
-        end
-        TweenService:Create(btn, TweenInfo.new(0.5), {BackgroundColor3 = C.GLASS_BG}):Play()
     end)
 end
 
+pageTitle(pageHop, "Hop Settings")
+sectionHeader(pageHop, "AUTO HOP")
+createToggle(pageHop, "🔁", "Auto Hop Fruit", "Troca de servidor automaticamente", false, function(s)
+    autoHopEnabled = s
+    if s then startHopLoop()
+    else
+        hopToken = hopToken + 1
+        if hopStatus then hopStatus.Text = "Desativado" end
+    end
+end)
+
+do -- slider
+    local card = newCard(pageHop, 66)
+    txt(card, {Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -80, 0, 16), Font = Enum.Font.GothamBold, Text = "Tempo de troca de servidor", TextSize = 12}, "TEXT")
+    local timeText = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(60, 16), Font = Enum.Font.GothamBold, Text = hopTimerValue .. "s", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
+    local sliderBg = make("Frame", {Position = UDim2.fromOffset(12, 43), Size = UDim2.new(1, -24, 0, 6), BackgroundColor3 = Color3.fromRGB(60, 58, 80), BorderSizePixel = 0}, card)
+    corner(sliderBg, 3)
+    local p0 = (hopTimerValue - 5) / 55
+    local fill = make("Frame", {Size = UDim2.new(p0, 0, 1, 0), BorderSizePixel = 0}, sliderBg)
+    bind(fill, "BackgroundColor3", "ACCENT")
+    corner(fill, 3)
+    local knob = make("Frame", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(p0, -8, 0.5, -8), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2}, sliderBg)
+    corner(knob, 8)
+    bind(make("UIStroke", {Thickness = 2}, knob), "Color", "ACCENT")
+    local hit = make("TextButton", {Position = UDim2.new(0, -6, 0.5, -14), Size = UDim2.new(1, 12, 0, 28), BackgroundTransparency = 1, Text = "", ZIndex = 3}, sliderBg)
+
+    local dragSlider = false
+    local function update(input)
+        local percent = math.clamp((input.Position.X - sliderBg.AbsolutePosition.X) / math.max(sliderBg.AbsoluteSize.X, 1), 0, 1)
+        hopTimerValue = math.floor(5 + percent * 55 + 0.5)
+        fill.Size = UDim2.new(percent, 0, 1, 0)
+        knob.Position = UDim2.new(percent, -8, 0.5, -8)
+        timeText.Text = hopTimerValue .. "s"
+    end
+    connect(hit.InputBegan, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragSlider = true
+            pageHop.ScrollingEnabled = false
+            update(input)
+        end
+    end)
+    connect(UserInputService.InputChanged, function(input)
+        if dragSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then update(input) end
+    end)
+    connect(UserInputService.InputEnded, function(input)
+        if dragSlider and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+            dragSlider = false
+            pageHop.ScrollingEnabled = true
+            saveSettings()
+        end
+    end)
+end
+
+sectionHeader(pageHop, "STATUS")
+hopStatus = createInfoCard(pageHop, "⏱", "Hop Status", "Contagem para o próximo hop", "Desativado")
+
 -- ==========================================
--- LÓGICA DO SCRIPT (Frutas e Scan)
+-- PÁGINA: JOB ID
+-- ==========================================
+pageTitle(pageJob, "Job ID")
+sectionHeader(pageJob, "TELEPORTE")
+
+local jobCard = newCard(pageJob, 42)
+local jobIdBox = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Cole o ID do servidor aqui...", Text = "", TextSize = 12, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, jobCard)
+bind(jobIdBox, "TextColor3", "TEXT")
+bind(jobIdBox, "PlaceholderColor3", "MUTED")
+
+local function accentButton(parent, text)
+    local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = text, TextColor3 = WHITE, TextSize = 13, AutoButtonColor = false, LayoutOrder = O()}, parent)
+    bind(b, "BackgroundColor3", "ACCENT")
+    corner(b, 10)
+    connect(b.MouseButton1Down, function() tw(b, TweenInfo.new(0.1), {BackgroundTransparency = 0.35}) end)
+    connect(b.MouseButton1Up, function() tw(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.1}) end)
+    connect(b.MouseLeave, function() tw(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.1}) end)
+    return b
+end
+
+local goButton = accentButton(pageJob, "Ir para Servidor")
+local copyButton = accentButton(pageJob, "Copiar Job ID atual")
+local jobStatus = txt(pageJob, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
+
+connect(goButton.MouseButton1Click, function()
+    local id = jobIdBox.Text
+    if id == nil or id:gsub("%s", "") == "" then
+        jobStatus.Text = "Por favor, cole um Job ID."
+        jobStatus.TextColor3 = RED
+        return
+    end
+    jobStatus.Text = "Teleportando..."
+    jobStatus.TextColor3 = C.ACCENT
+    local ok = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, id:gsub("%s", ""), LocalPlayer) end)
+    if not ok then
+        jobStatus.Text = "Erro: ID inválido ou servidor cheio."
+        jobStatus.TextColor3 = RED
+    end
+end)
+connect(copyButton.MouseButton1Click, function()
+    if setclipboard then
+        pcall(setclipboard, game.JobId)
+        jobStatus.Text = "Job ID copiado!"
+        jobStatus.TextColor3 = C.ACCENT
+    else
+        jobStatus.Text = game.JobId
+        jobStatus.TextColor3 = C.MUTED
+    end
+end)
+
+-- ==========================================
+-- PÁGINA: TEMAS
+-- ==========================================
+local AplicarTema
+pageTitle(pageTheme, "Temas")
+sectionHeader(pageTheme, "APARÊNCIA")
+for _, tema in ipairs({
+    {Nome = "Padrão (Moon)", ID = "Padrao"},
+    {Nome = "Neon Verde", ID = "NeonVerde"},
+    {Nome = "Cyberpunk", ID = "Cyberpunk"},
+    {Nome = "iOS Liquid Glass", ID = "iOS_Liquid"}
+}) do
+    local card = newCard(pageTheme, 44)
+    local dot = make("Frame", {Position = UDim2.new(0, 14, 0.5, -7), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Temas[tema.ID].ACCENT, BorderSizePixel = 0}, card)
+    corner(dot, 7)
+    txt(card, {Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -90, 1, 0), Font = Enum.Font.GothamBold, Text = tema.Nome, TextSize = 12}, "TEXT")
+    local check = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(20, 44), Font = Enum.Font.GothamBold, Text = "✓", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
+    onTheme(function() check.Visible = (TemaAtual == tema.ID) end)
+    local click = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, card)
+    connect(click.MouseButton1Click, function() AplicarTema(tema.ID) end)
+end
+
+-- ==========================================
+-- DYNAMIC ISLAND
+-- ==========================================
+local ISLAND_W, ISLAND_H = 176, 34
+local island = make("Frame", {
+    Name = "DynamicIsland", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+    Size = UDim2.fromOffset(ISLAND_H, ISLAND_H), BackgroundTransparency = 0.05, BorderSizePixel = 0,
+    Visible = false, ClipsDescendants = true, ZIndex = 20
+}, gui)
+bind(island, "BackgroundColor3", "GLASS_BG")
+corner(island, 17)
+bind(make("UIStroke", {Transparency = 0.4, Thickness = 1.5}, island), "Color", "ACCENT")
+local islandDot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 17, 0.5, 0), Size = UDim2.fromOffset(8, 8), BorderSizePixel = 0, ZIndex = 21}, island)
+bind(islandDot, "BackgroundColor3", "ACCENT")
+corner(islandDot, 4)
+local islandText = txt(island, {Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -38, 1, 0), Font = Enum.Font.GothamBold, Text = "TH Hub", TextSize = 12, TextTransparency = 1, ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+local islandBtn = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 22}, island)
+
+local function pulseIsland()
+    tw(islandDot, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), {Size = UDim2.fromOffset(15, 15)})
+end
+
+-- ==========================================
+-- MINIMIZAR / RESTAURAR / FECHAR
+-- ==========================================
+local isMinimized, animating = false, false
+local restorePos = main.Position
+local TI_IN = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+local TI_OUT = TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local dragging, dragStart, startPos = false, nil, nil
+
+local function minimize()
+    if animating or isMinimized then return end
+    animating, isMinimized, dragging = true, true, false
+    restorePos = main.Position
+    tw(blur, TweenInfo.new(0.3), {Size = 0})
+    tw(main, TI_IN, {GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0, 25)})
+    tw(mainScale, TI_IN, {Scale = 0.3})
+    task.delay(0.36, function()
+        if not running then return end
+        main.Visible = false
+        island.Size = UDim2.fromOffset(ISLAND_H, ISLAND_H)
+        islandText.TextTransparency = 1
+        island.Visible = true
+        tw(island, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(ISLAND_W, ISLAND_H)})
+        tw(islandText, TweenInfo.new(0.3), {TextTransparency = 0})
+        task.delay(0.5, function() animating = false end)
+    end)
+end
+
+local function restore()
+    if animating or not isMinimized then return end
+    animating, isMinimized = true, false
+    tw(islandText, TweenInfo.new(0.15), {TextTransparency = 1})
+    tw(island, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Size = UDim2.fromOffset(ISLAND_H, ISLAND_H)})
+    task.delay(0.3, function()
+        if not running then return end
+        island.Visible = false
+        main.Position = UDim2.new(0.5, 0, 0, 25)
+        mainScale.Scale = 0.3
+        main.GroupTransparency = 1
+        main.Visible = true
+        tw(blur, TweenInfo.new(0.3), {Size = 10})
+        tw(main, TI_OUT, {GroupTransparency = 0, Position = restorePos})
+        tw(mainScale, TI_OUT, {Scale = 1})
+        task.delay(0.45, function() animating = false end)
+    end)
+end
+
+connect(minimizeButton.MouseButton1Click, minimize)
+connect(islandBtn.MouseButton1Click, restore)
+
+connect(closeButton.MouseButton1Click, function()
+    if not running then return end
+    running = false
+    autoTravelEnabled = false; autoHopEnabled = false
+    autoTravelToken = autoTravelToken + 1
+    hopToken = hopToken + 1
+    saveSettings()
+    clearESP()
+    tw(blur, TweenInfo.new(0.3), {Size = 0})
+    tw(main, TI_IN, {GroupTransparency = 1})
+    tw(mainScale, TI_IN, {Scale = 0.85})
+    island.Visible = false
+    task.delay(0.4, function()
+        for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+        blur:Destroy()
+        flightTarget:Destroy()
+        gui:Destroy()
+    end)
+end)
+
+-- Arrastar
+connect(topbar.InputBegan, function(input)
+    if animating or isMinimized then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = input.Position; startPos = main.Position
+    end
+end)
+connect(UserInputService.InputChanged, function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end)
+connect(UserInputService.InputEnded, function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+end)
+
+-- ==========================================
+-- TEMA (APLICAR)
+-- ==========================================
+function AplicarTema(nome)
+    if not Temas[nome] then return end
+    TemaAtual = nome
+    C = Temas[nome]
+    saveSettings()
+    local info = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    for _, b in ipairs(themed) do
+        if b[1] and b[1].Parent then tw(b[1], info, {[b[2]] = C[b[3]]}) end
+    end
+    tw(main, info, {BackgroundTransparency = C.Transparencia})
+    for _, fn in ipairs(refreshers) do fn(false) end
+end
+
+-- ==========================================
+-- BUSCA
+-- ==========================================
+local entries = {}
+local function applyFilter()
+    local q = string.lower(searchBox.Text)
+    for _, t in ipairs(tabs) do
+        t.btn.Visible = (q == "") or (string.find(string.lower(t.text), q, 1, true) ~= nil)
+    end
+    for obj, entry in pairs(entries) do
+        entry.Visible = (q == "") or (string.find(string.lower(obj.Name), q, 1, true) ~= nil)
+    end
+end
+connect(searchBox:GetPropertyChangedSignal("Text"), applyFilter)
+
+-- ==========================================
+-- LÓGICA DAS FRUTAS
 -- ==========================================
 local function notifyFruit(name)
     if not notificationsEnabled then return end
@@ -561,14 +774,14 @@ local function isFruit(object)
     if not object or not object:IsDescendantOf(Workspace) then return false end
     if object == flightTarget or object.Name == "TH_Fruit_FlightTarget" then return false end
     if object:IsA("Model") and object:FindFirstChildOfClass("Humanoid") then return false end
-    
+
     local name = string.lower(object.Name)
     local originalName = string.lower(tostring(object:GetAttribute("OriginalName") or ""))
     local hasFruitName = string.find(name, "fruit", 1, true) or string.find(originalName, "fruit", 1, true)
     local isWorkspaceTool = object:IsA("Tool") and object.Parent == Workspace
     local hasFruitRemote = isWorkspaceTool and object:FindFirstChild("EatRemote") ~= nil
     local namedFruitObject = (object:IsA("Tool") or object:IsA("Model") or object:IsA("BasePart")) and hasFruitName ~= nil
-    
+
     return (isWorkspaceTool and (hasFruitName ~= nil or hasFruitRemote) or namedFruitObject) and getRoot(object) ~= nil
 end
 
@@ -576,7 +789,7 @@ local function addESP(object)
     if not espEnabled or not isFruit(object) then return end
     local root = getRoot(object)
     if not root or not root:IsA("BasePart") then return end
-    
+
     local billboard = root:FindFirstChild("THFruitESP")
     if not billboard then
         billboard = make("BillboardGui", {Name = "THFruitESP", Adornee = root, AlwaysOnTop = true, Size = UDim2.fromOffset(150, 30), StudsOffset = Vector3.new(0, 2, 0), MaxDistance = detectionRange}, root)
@@ -593,29 +806,61 @@ local function addESP(object)
     end
 end
 
+function clearESP()
+    for _, obj in ipairs(Workspace:GetChildren()) do
+        local esp = obj:FindFirstChild("THFruitESP", true)
+        if esp then esp:Destroy() end
+    end
+end
+
+local function updateCount()
+    local n = 0
+    for _ in pairs(entries) do n = n + 1 end
+    countValue.Text = n == 0 and "Nenhuma" or tostring(n)
+    islandText.Text = "TH Hub  •  " .. n .. (n == 1 and " fruta" or " frutas")
+end
+
 local function addListEntry(object)
     if knownFruits[object] then return end
     knownFruits[object] = true
-    table.insert(fruitObjects, object)
-    if #fruitObjects > 30 then local oldest = table.remove(fruitObjects, 1); knownFruits[oldest] = nil end
-    local entry = make("TextLabel", {Size = UDim2.new(1, -10, 0, 25), BackgroundColor3 = C.GLASS_BG, BackgroundTransparency = 0.4, Font = Enum.Font.GothamSemibold, Text = "  " .. object.Name, TextColor3 = C.TEXT, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left}, list)
-    make("UICorner", {CornerRadius = UDim.new(0, 4)}, entry)
+    local entry = newCard(fruitList, 30)
+    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11}, "TEXT")
+    entries[object] = entry
+    applyFilter()
+    updateCount()
+    pulseIsland()
     notifyFruit(object.Name)
 end
 
 function scanAll()
     for _, object in ipairs(Workspace:GetChildren()) do
-        if isFruit(object) then addListEntry(object); if espEnabled then addESP(object) end end
+        if isFruit(object) then
+            addListEntry(object)
+            if espEnabled then addESP(object) end
+        end
     end
+    local removed = false
+    for obj, entry in pairs(entries) do
+        if not obj.Parent or not isFruit(obj) then
+            entry:Destroy()
+            entries[obj] = nil
+            knownFruits[obj] = nil
+            removed = true
+        end
+    end
+    if removed then updateCount() end
 end
+
+local visited = setmetatable({}, {__mode = "k"}) -- frutas já visitadas (ignoradas por um tempo)
 
 local function getNearestFruit()
     local character = LocalPlayer.Character
     local pRoot = character and character:FindFirstChild("HumanoidRootPart")
     if not pRoot then return nil end
     local nearest, nearestDist = nil, math.huge
+    local now = os.clock()
     for _, object in ipairs(Workspace:GetChildren()) do
-        if isFruit(object) then
+        if isFruit(object) and not (visited[object] and visited[object] > now) then
             local root = getRoot(object)
             if root and root:IsA("BasePart") then
                 local d = (pRoot.Position - root.Position).Magnitude
@@ -626,60 +871,59 @@ local function getNearestFruit()
     return nearest
 end
 
--- CORREÇÃO DO AUTO TRAVEL (TRAVA DE FÍSICA)
-local function flyToFruit(object, token)
+-- Voo em velocidade constante, seguindo a posição REAL da fruta a cada frame
+local function travelToFruit(object, token)
     local character = LocalPlayer.Character
     local pRoot = character and character:FindFirstChild("HumanoidRootPart")
-    local tRoot = object and getRoot(object)
-    if not character or not pRoot or not tRoot or not tRoot:IsA("BasePart") then return false end
-    
-    local targetCFrame = tRoot.CFrame * CFrame.new(0, 2.5, 0)
-    local distance = (pRoot.Position - tRoot.Position).Magnitude
-    local duration = math.clamp(distance / flightSpeed, 0.5, 8)
-    
-    pRoot.Anchored = true 
-    flightTarget.CFrame = pRoot.CFrame
-    
+    if not character or not pRoot or not getRoot(object) then return false end
+
     local colStates = {}
-    for _, d in ipairs(character:GetDescendants()) do 
-        if d:IsA("BasePart") then colStates[d] = d.CanCollide; d.CanCollide = false end 
+    for _, d in ipairs(character:GetDescendants()) do
+        if d:IsA("BasePart") then colStates[d] = d.CanCollide; d.CanCollide = false end
     end
-    
-    local tween = TweenService:Create(flightTarget, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = targetCFrame})
-    tween:Play()
-    
-    while tween.PlaybackState == Enum.PlaybackState.Playing do
-        if not running or not autoTravelEnabled or token ~= autoTravelToken then 
-            tween:Cancel(); pRoot.Anchored = false
-            for part, state in pairs(colStates) do if part and part.Parent then part.CanCollide = state end end
-            return false 
+    local function release()
+        if pRoot and pRoot.Parent then pRoot.Anchored = false end
+        for part, state in pairs(colStates) do if part and part.Parent then part.CanCollide = state end end
+    end
+    local function aborted()
+        return not running or not autoTravelEnabled or token ~= autoTravelToken
+            or not pRoot.Parent or not object.Parent
+    end
+
+    -- FASE 1: voar
+    pRoot.Anchored = true
+    while true do
+        if aborted() then release(); return false end
+        local tRoot = getRoot(object)
+        if not tRoot then release(); return false end
+        local goal = tRoot.Position + Vector3.new(0, 2.5, 0)
+        local dt = RunService.Heartbeat:Wait()
+        local cur = pRoot.Position
+        local diff = goal - cur
+        local dist = diff.Magnitude
+        local step = flightSpeed * dt
+        local rot = pRoot.CFrame.Rotation
+        if dist <= math.max(step, 1) then
+            pRoot.CFrame = CFrame.new(goal) * rot
+            break
         end
-        pRoot.CFrame = flightTarget.CFrame
+        pRoot.CFrame = CFrame.new(cur + diff.Unit * step) * rot
+    end
+
+    -- FASE 2: ficar em cima da fruta por um instante (solta a âncora p/ o toque funcionar)
+    pRoot.Anchored = false
+    local t0 = os.clock()
+    while os.clock() - t0 < 1.5 do
+        if aborted() then break end
+        local tRoot = getRoot(object)
+        if not tRoot then break end
+        pRoot.CFrame = CFrame.new(tRoot.Position + Vector3.new(0, 2, 0)) * pRoot.CFrame.Rotation
         pRoot.AssemblyLinearVelocity = Vector3.zero
         pRoot.AssemblyAngularVelocity = Vector3.zero
         RunService.Heartbeat:Wait()
     end
-    
-    pRoot.Anchored = false 
-    for part, state in pairs(colStates) do if part and part.Parent then part.CanCollide = state end end
-    
-    if tween.PlaybackState == Enum.PlaybackState.Completed then pRoot.CFrame = targetCFrame end
-    return true
-end
 
-local function holdAtFruit(object, token)
-    for _ = 1, 30 do
-        if not running or not autoTravelEnabled or token ~= autoTravelToken then return false end
-        if not object or not object.Parent or not isFruit(object) then return true end
-        local character = LocalPlayer.Character
-        local pRoot = character and character:FindFirstChild("HumanoidRootPart")
-        local tRoot = getRoot(object)
-        if pRoot and tRoot and tRoot:IsA("BasePart") then 
-            pRoot.CFrame = tRoot.CFrame * CFrame.new(0, 2, 0)
-            pRoot.AssemblyLinearVelocity = Vector3.zero 
-        end
-        RunService.Heartbeat:Wait()
-    end
+    release()
     return true
 end
 
@@ -687,16 +931,29 @@ function startAutoTravel()
     if autoTravelEnabled then return end
     autoTravelEnabled = true
     autoTravelToken = autoTravelToken + 1
-    local thisToken = autoTravelToken
+    local my = autoTravelToken
+    setStatus("Procurando frutas...")
     task.spawn(function()
-        while running and autoTravelEnabled and thisToken == autoTravelToken do
+        while running and autoTravelEnabled and my == autoTravelToken do
             local target = getNearestFruit()
             if target and target.Parent then
-                if flyToFruit(target, thisToken) then holdAtFruit(target, thisToken) end
-                task.wait(0.15)
-            else task.wait(0.5) end
+                setStatus("Voando até " .. target.Name)
+                if travelToFruit(target, my) and target.Parent then
+                    visited[target] = os.clock() + 20 -- ainda está lá? ignora por 20s e vai pra próxima
+                end
+                task.wait(0.3)
+            else
+                setStatus("Nenhuma fruta no alcance")
+                task.wait(0.5)
+            end
         end
     end)
+end
+
+function stopAutoTravel()
+    autoTravelEnabled = false
+    autoTravelToken = autoTravelToken + 1
+    setStatus("Parado")
 end
 
 local scanClock = 0
@@ -706,20 +963,13 @@ connect(RunService.Heartbeat, function(dt)
     if scanClock >= 0.25 then scanClock = 0; scanAll() end
 end)
 
-connect(closeButton.MouseButton1Click, function()
-    running = false; autoTravelEnabled = false; autoHopEnabled = false
-    autoTravelToken = autoTravelToken + 1
-    blur:Destroy()
-    if flightTarget then flightTarget:Destroy() end
-    gui:Destroy()
-    saveSettings()
-end)
-
--- Inicializa as cores do tema salvo
-task.delay(0.1, function()
-    if TemaAtual ~= "Padrao" then
-        AplicarTema(TemaAtual)
-    end
-end)
-
+-- ==========================================
+-- INICIAR
+-- ==========================================
+setTab(1, true)
 scanAll()
+updateCount()
+
+tw(blur, TweenInfo.new(0.5), {Size = 10})
+tw(main, TI_OUT, {GroupTransparency = 0})
+tw(mainScale, TI_OUT, {Scale = 1})
