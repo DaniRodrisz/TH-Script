@@ -68,19 +68,20 @@ local running = true
 local espEnabled = true
 local notificationsEnabled = true
 local knownFruits = {}
-local autoTravelEnabled = false
-local autoTravelToken = 0
+local autoFindEnabled = false
+local autoFindToken = 0
 local flightSpeed = 250
 local detectionRange = 35000
-local autoHopEnabled = false
 local hopTimerValue = 15
-local hopToken = 0
 local isHopping = false
+local VALID_KEY = "MARS-TESTER-000"
+local savedKey = ""
+local Hub = {}
 local webhookUrl = ""
 local webhookEnabled = false
 
 -- funções declaradas antes para os callbacks da UI
-local scanAll, startAutoTravel, stopAutoTravel, clearESP, tpToFruit, tpNearest, enqueueWebhook
+local scanAll, startAutoFind, stopAutoFind, clearESP, tpToFruit, tpNearest, enqueueWebhook
 local statusValue
 local function setStatus(t) if statusValue then statusValue.Text = t end end
 
@@ -95,7 +96,8 @@ local function saveSettings()
             esp = espEnabled, notifications = notificationsEnabled,
             speed = flightSpeed, range = detectionRange,
             hopTimer = hopTimerValue, theme = TemaAtual,
-            webhookUrl = webhookUrl, webhookEnabled = webhookEnabled
+            webhookUrl = webhookUrl, webhookEnabled = webhookEnabled,
+            autoFind = autoFindEnabled, key = savedKey
         })
     end)
     if ok then pcall(function() writefile(CONFIG_FILE, encoded) end) end
@@ -116,6 +118,8 @@ local function loadSettings()
     hopTimerValue = math.clamp(tonumber(d.hopTimer) or 15, 5, 60)
     if type(d.webhookUrl) == "string" then webhookUrl = d.webhookUrl end
     if d.webhookEnabled ~= nil then webhookEnabled = d.webhookEnabled end
+    if d.autoFind ~= nil then autoFindEnabled = (d.autoFind == true) end
+    if type(d.key) == "string" then savedKey = d.key end
     if d.theme and Temas[d.theme] then TemaAtual = d.theme; C = Temas[TemaAtual] end
 end
 loadSettings()
@@ -186,6 +190,27 @@ local flightTarget = make("Part", {
     CanCollide = false, CanTouch = false, Transparency = 1
 }, Workspace)
 
+-- Ícone de Marte (desenhado com UI, não precisa de asset)
+local function createMarsIcon(parent, size, props)
+    local p = {Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0}
+    for k, v in pairs(props or {}) do p[k] = v end
+    local icon = make("CanvasGroup", p, parent)
+    make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, icon)
+    local base = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0}, icon)
+    make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(244, 150, 98), Color3.fromRGB(120, 42, 28)), Rotation = 45}, base)
+    local function crater(x, y, sz, tr)
+        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(sz, sz), BackgroundColor3 = Color3.fromRGB(122, 44, 30), BackgroundTransparency = tr, BorderSizePixel = 0}, icon)
+        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
+    end
+    crater(0.30, 0.34, 0.22, 0.4)
+    crater(0.64, 0.58, 0.28, 0.45)
+    crater(0.32, 0.74, 0.14, 0.4)
+    crater(0.74, 0.26, 0.10, 0.45)
+    local cap = make("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.38, 0.12), BackgroundColor3 = Color3.fromRGB(252, 244, 238), BackgroundTransparency = 0.1, BorderSizePixel = 0}, icon)
+    make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, cap)
+    return icon
+end
+
 -- ==========================================
 -- JANELA PRINCIPAL
 -- ==========================================
@@ -196,6 +221,7 @@ local gui = make("ScreenGui", {Name = GUI_NAME, ResetOnSpawn = false, ZIndexBeha
 -- ==========================================
 local Splash = {}
 Splash.frame = make("Frame", {Name = "Splash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 7, 14), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Active = true}, gui)
+Splash.icon = createMarsIcon(Splash.frame, 56, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -80), ZIndex = 101, GroupTransparency = 1})
 Splash.title = make("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -14), Size = UDim2.fromOffset(300, 50), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "Mars Hub", TextColor3 = WHITE, TextSize = 36, TextTransparency = 1, ZIndex = 101}, Splash.frame)
 Splash.track = make("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 22), Size = UDim2.fromOffset(180, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 101}, Splash.frame)
 corner(Splash.track, 1)
@@ -207,7 +233,7 @@ local WIN_W, WIN_H = 520, 320
 local main = make("CanvasGroup", {
     Name = "MainWindow", AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(WIN_W, WIN_H),
-    BackgroundTransparency = C.Transparencia, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 5
+    BackgroundTransparency = C.Transparencia, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 5, Visible = false
 }, gui)
 bind(main, "BackgroundColor3", "GLASS_BG")
 corner(main, 14)
@@ -216,11 +242,7 @@ local mainScale = make("UIScale", {Scale = 0.88}, main)
 
 -- Topbar
 local topbar = make("Frame", {Name = "Topbar", Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, main)
-local logo = make("Frame", {Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(36, 36), BorderSizePixel = 0}, topbar)
-bind(logo, "BackgroundColor3", "ACCENT")
-corner(logo, 10)
-make("UIGradient", {Color = ColorSequence.new(WHITE, Color3.fromRGB(165, 165, 165)), Rotation = 45}, logo)
-make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "M", TextColor3 = WHITE, TextSize = 16}, logo)
+createMarsIcon(topbar, 34, {Position = UDim2.fromOffset(15, 11)})
 txt(topbar, {Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(120, 18), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
 txt(topbar, {Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(120, 14), Font = Enum.Font.GothamSemibold, Text = "[Fruit Notifier]", TextSize = 10}, "MUTED")
 
@@ -289,7 +311,7 @@ local function createPage()
     return page
 end
 
-local pageInfo, pageFruit, pageHop, pageJob, pageWebhook, pageTheme = createPage(), createPage(), createPage(), createPage(), createPage(), createPage()
+local pageInfo, pageFruit, pageFind, pageHop, pageJob, pageWebhook, pageTheme = createPage(), createPage(), createPage(), createPage(), createPage(), createPage(), createPage()
 
 local tabs, currentTab = {}, 1
 local function paintTabs(instant)
@@ -337,6 +359,7 @@ navLabel("GERAL")
 createTab("ℹ", "Info", pageInfo)
 navLabel("FRUIT NOTIFIER")
 createTab("🍎", "Fruits", pageFruit)
+createTab("🧭", "Hop", pageFind)
 createTab("🔁", "Hop Settings", pageHop)
 createTab("🆔", "Job ID", pageJob)
 createTab("📨", "Webhook", pageWebhook)
@@ -493,7 +516,7 @@ sectionHeader(pageInfo, "OBJETIVO")
 textCard(pageInfo, "O <b>Mars Hub</b> foi feito para ajudar você a <b>pegar frutas</b> mais rápido. Ele detecta as frutas que aparecem no servidor, mostra onde elas estão, avisa você na hora e ajuda a chegar até elas, ou a trocar de servidor quando não há nenhuma.")
 
 sectionHeader(pageInfo, "RECURSOS")
-textCard(pageInfo, "• <b>Fruit ESP:</b> mostra o nome e a distância das frutas pelo mapa\n• <b>Alertas:</b> notificação quando uma fruta aparece\n• <b>Auto Travel / TP:</b> voa ou teleporta até a fruta\n• <b>Auto Hop e Job ID:</b> troca de servidor automaticamente ou por ID\n• <b>Webhook:</b> envia as frutas encontradas para o seu Discord\n• <b>Temas:</b> personalize a aparência do hub")
+textCard(pageInfo, "• <b>Fruit ESP:</b> mostra o nome e a distância das frutas pelo mapa\n• <b>Alertas:</b> notificação quando uma fruta aparece\n• <b>Auto Find Fruit:</b> voa até as frutas, pega, guarda e troca de servidor\n• <b>TP:</b> em breve\n• <b>Job ID:</b> entra em um servidor específico\n• <b>Webhook:</b> envia as frutas encontradas para o seu Discord\n• <b>Temas:</b> personalize a aparência do hub")
 
 sectionHeader(pageInfo, "AVISO")
 textCard(pageInfo, "Use por sua conta e risco. Scripts em jogos podem resultar em punições da conta.\n\nFeito por <b>Dax</b>.")
@@ -508,22 +531,22 @@ createToggle(pageFruit, "👁", "Fruit ESP", "Mostra o nome da fruta pelo mapa",
     if s then scanAll() else clearESP() end
 end)
 createToggle(pageFruit, "🔔", "Alertas", "Envia notificação ao encontrar fruta", notificationsEnabled, function(s) notificationsEnabled = s end)
-createToggle(pageFruit, "✈", "Auto Travel", "Voa automaticamente até as frutas", autoTravelEnabled, function(s)
-    if s then startAutoTravel() else stopAutoTravel() end
-end)
 
 sectionHeader(pageFruit, "TELEPORTE")
-createButtonCard(pageFruit, "📍", "TP Fruta", "Teleporta até a fruta spawnada", "TP", function(b)
-    local ok = tpNearest()
-    b.Text = ok and "✓" or "—"
-    task.delay(1.2, function() if b.Parent then b.Text = "TP" end end)
-end)
+do -- TP desativado por enquanto
+    local card = newCard(pageFruit, 50)
+    iconBox(card, "📍")
+    cardTexts(card, "TP Fruta", "Teleporta até a fruta spawnada", 100)
+    local badge = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(74, 24), BackgroundColor3 = OFF_COLOR, BackgroundTransparency = 0.3, BorderSizePixel = 0}, card)
+    corner(badge, 8)
+    txt(badge, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = "Em breve", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center}, "MUTED")
+end
 
 sectionHeader(pageFruit, "CONFIGURAÇÕES")
 do -- velocidade
     local card = newCard(pageFruit, 50)
     iconBox(card, "⚡")
-    cardTexts(card, "Velocidade", "Do Auto Travel", 170)
+    cardTexts(card, "Velocidade", "Do Auto Find Fruit", 170)
     local holder = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(150, 24), BackgroundTransparency = 1}, card)
     make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center}, holder)
     local btns = {}
@@ -571,44 +594,92 @@ make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.Layou
 -- PÁGINA: HOP
 -- ==========================================
 local hopStatus
+local triedServers = {}
+local function httpGetSafe(url)
+    local ok, res = pcall(function() return game:HttpGet(url) end)
+    if ok and type(res) == "string" and #res > 0 then return res end
+    local req = (syn and syn.request) or (http and http.request) or http_request or request
+    if req then
+        local ok2, r = pcall(req, {Url = url, Method = "GET"})
+        if ok2 and r and r.Body then return r.Body end
+    end
+    return nil
+end
+
+local function pickServer()
+    local url = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+    local body = httpGetSafe(url)
+    if not body then return nil end
+    local okDec, data = pcall(function() return HttpService:JSONDecode(body) end)
+    if not okDec or type(data) ~= "table" or type(data.data) ~= "table" then return nil end
+    local pool = {}
+    for _, s in ipairs(data.data) do
+        if s.id ~= game.JobId and not triedServers[s.id]
+            and tonumber(s.playing) and tonumber(s.maxPlayers) and s.playing < s.maxPlayers - 1 then
+            table.insert(pool, s.id)
+        end
+    end
+    if #pool == 0 then triedServers = {}; return nil end
+    return pool[math.random(1, #pool)]
+end
+
+-- se o teleporte falhar (ex.: lugar restrito/cheio), libera para tentar outro servidor
+connect(TeleportService.TeleportInitFailed, function(player)
+    if player ~= LocalPlayer then return end
+    isHopping = false
+    if hopStatus then hopStatus.Text = "Servidor indisponível, tentando outro..." end
+end)
+
+local queuedReexec = false
+local function queueReexec()
+    if queuedReexec or not (queue_on_teleport and isfile and readfile) then return end
+    local okf, ex = pcall(isfile, "MarsHub.lua")
+    if okf and ex then
+        queuedReexec = true
+        pcall(queue_on_teleport, 'loadstring(readfile("MarsHub.lua"))()')
+    end
+end
+
 local function performServerHop()
     if isHopping then return end
     isHopping = true
+    queueReexec()
     if hopStatus then hopStatus.Text = "Trocando de servidor..." end
-    local ok = pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
-    if not ok and hopStatus then hopStatus.Text = "Falha ao trocar" end
-    task.delay(10, function() isHopping = false end)
-end
-
-local function startHopLoop()
-    hopToken = hopToken + 1
-    local my = hopToken
     task.spawn(function()
-        while running and autoHopEnabled and my == hopToken do
-            for t = hopTimerValue, 1, -1 do
-                if not (running and autoHopEnabled and my == hopToken) then return end
-                if hopStatus then hopStatus.Text = "Próximo hop em " .. t .. "s" end
-                task.wait(1)
-            end
-            if running and autoHopEnabled and my == hopToken then performServerHop() end
+        local id = pickServer()
+        local ok
+        local browser = game:GetService("ReplicatedStorage"):FindFirstChild("__ServerBrowser")
+        if id and browser then
+            -- Blox Fruits bloqueia TeleportService direto (erro 773): usa o remote do próprio jogo
+            triedServers[id] = true
+            ok = pcall(function() browser:InvokeServer("teleport", id) end)
+        elseif id then
+            triedServers[id] = true
+            ok = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, id, LocalPlayer) end)
+        else
+            ok = pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
         end
+        if not ok and hopStatus then hopStatus.Text = "Falha ao trocar" end
+        task.delay(10, function() isHopping = false end)
     end)
 end
 
-pageTitle(pageHop, "Hop Settings")
-sectionHeader(pageHop, "AUTO HOP")
-createToggle(pageHop, "🔁", "Auto Hop Fruit", "Troca de servidor automaticamente", false, function(s)
-    autoHopEnabled = s
-    if s then startHopLoop()
-    else
-        hopToken = hopToken + 1
-        if hopStatus then hopStatus.Text = "Desativado" end
-    end
+pageTitle(pageFind, "Hop")
+sectionHeader(pageFind, "AUTO FIND")
+createToggle(pageFind, "🔎", "Auto Find Fruit", "Pega todas as frutas e troca de servidor", autoFindEnabled, function(s)
+    if s then startAutoFind() else stopAutoFind() end
 end)
+sectionHeader(pageFind, "STATUS")
+hopStatus = createInfoCard(pageFind, "⏱", "Status", "O que o Auto Find está fazendo", autoFindEnabled and "Ativado" or "Desativado")
+textCard(pageFind, "Voa até cada fruta do servidor e pega. Se der, guarda no inventário. Quando não sobrar nenhuma fruta (ou o inventário já estiver cheio), espera o tempo definido em <b>Hop Settings</b> e troca de servidor.")
+
+pageTitle(pageHop, "Hop Settings")
+sectionHeader(pageHop, "TEMPO")
 
 do -- slider
     local card = newCard(pageHop, 66)
-    txt(card, {Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -80, 0, 16), Font = Enum.Font.GothamBold, Text = "Tempo de troca de servidor", TextSize = 12}, "TEXT")
+    txt(card, {Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -80, 0, 16), Font = Enum.Font.GothamBold, Text = "Tempo para trocar de servidor", TextSize = 12}, "TEXT")
+    txt(card, {Position = UDim2.fromOffset(12, 25), Size = UDim2.new(1, -80, 0, 12), Font = Enum.Font.Gotham, Text = "Contado depois de coletar as frutas", TextSize = 10}, "MUTED")
     local timeText = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(60, 16), Font = Enum.Font.GothamBold, Text = hopTimerValue .. "s", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
     local sliderBg = make("Frame", {Position = UDim2.fromOffset(12, 43), Size = UDim2.new(1, -24, 0, 6), BackgroundColor3 = Color3.fromRGB(60, 58, 80), BorderSizePixel = 0}, card)
     corner(sliderBg, 3)
@@ -648,8 +719,6 @@ do -- slider
     end)
 end
 
-sectionHeader(pageHop, "STATUS")
-hopStatus = createInfoCard(pageHop, "⏱", "Hop Status", "Contagem para o próximo hop", "Desativado")
 
 -- ==========================================
 -- PÁGINA: JOB ID
@@ -835,12 +904,11 @@ end
 connect(minimizeButton.MouseButton1Click, minimize)
 connect(islandBtn.MouseButton1Click, restore)
 
-connect(closeButton.MouseButton1Click, function()
+function Hub.close()
     if not running then return end
     running = false
-    autoTravelEnabled = false; autoHopEnabled = false
-    autoTravelToken = autoTravelToken + 1
-    hopToken = hopToken + 1
+    autoFindEnabled = false
+    autoFindToken = autoFindToken + 1
     saveSettings()
     clearESP()
     tw(blur, TweenInfo.new(0.3), {Size = 0})
@@ -853,7 +921,8 @@ connect(closeButton.MouseButton1Click, function()
         flightTarget:Destroy()
         gui:Destroy()
     end)
-end)
+end
+connect(closeButton.MouseButton1Click, Hub.close)
 
 -- Arrastar
 connect(topbar.InputBegan, function(input)
@@ -975,10 +1044,10 @@ local function addListEntry(object)
     if knownFruits[object] then return end
     knownFruits[object] = true
     local entry = newCard(fruitList, 30)
-    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -66, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
-    local tpBtn = make("TextButton", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(40, 20), BackgroundColor3 = C.ACCENT, BackgroundTransparency = 0.15, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = "TP", TextColor3 = WHITE, TextSize = 10, AutoButtonColor = false}, entry)
-    corner(tpBtn, 6)
-    tpBtn.MouseButton1Click:Connect(function() tpToFruit(object) end)
+    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -84, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+    local soon = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(62, 20), BackgroundColor3 = OFF_COLOR, BackgroundTransparency = 0.3, BorderSizePixel = 0}, entry)
+    corner(soon, 6)
+    txt(soon, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = "TP: em breve", TextSize = 8, TextXAlignment = Enum.TextXAlignment.Center}, "MUTED")
     entries[object] = entry
     applyFilter()
     updateCount()
@@ -1045,32 +1114,49 @@ function tpNearest()
     return tpToFruit(target), target.Name
 end
 
--- Voo em velocidade constante, seguindo a posição REAL da fruta a cada frame
+-- Voo sem ancorar o personagem.
+-- (Antes o HumanoidRootPart ficava Anchored: a posição de peças ancoradas não replica pro
+--  servidor, então o servidor nunca via o personagem na fruta e puxava ele de volta.)
 local function travelToFruit(object, token)
     local character = LocalPlayer.Character
     local pRoot = character and character:FindFirstChild("HumanoidRootPart")
-    if not character or not pRoot or not getRoot(object) then return false end
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not character or not pRoot or not humanoid or not getRoot(object) then return false end
 
+    local oldPlatform = humanoid.PlatformStand
+    humanoid.PlatformStand = true
     local colStates = {}
     for _, d in ipairs(character:GetDescendants()) do
-        if d:IsA("BasePart") then colStates[d] = d.CanCollide; d.CanCollide = false end
+        if d:IsA("BasePart") then colStates[d] = d.CanCollide end
     end
+    local noclip = RunService.Stepped:Connect(function()
+        for part in pairs(colStates) do
+            if part.Parent then part.CanCollide = false end
+        end
+    end)
     local function release()
-        if pRoot and pRoot.Parent then pRoot.Anchored = false end
-        for part, state in pairs(colStates) do if part and part.Parent then part.CanCollide = state end end
+        noclip:Disconnect()
+        if humanoid and humanoid.Parent then humanoid.PlatformStand = oldPlatform end
+        if pRoot and pRoot.Parent then
+            pRoot.AssemblyLinearVelocity = Vector3.zero
+            pRoot.AssemblyAngularVelocity = Vector3.zero
+        end
+        for part, state in pairs(colStates) do
+            if part and part.Parent then part.CanCollide = state end
+        end
     end
+    local function gone() return not object:IsDescendantOf(Workspace) end
     local function aborted()
-        return not running or not autoTravelEnabled or token ~= autoTravelToken
-            or not pRoot.Parent or not object.Parent
+        return not running or not autoFindEnabled or token ~= autoFindToken
+            or not pRoot.Parent or humanoid.Health <= 0
     end
 
-    -- FASE 1: voar
-    pRoot.Anchored = true
+    -- FASE 1: voar até a fruta (seguindo a posição real dela a cada frame)
     while true do
-        if aborted() then release(); return false end
+        if aborted() or gone() then release(); return false end
         local tRoot = getRoot(object)
         if not tRoot then release(); return false end
-        local goal = tRoot.Position + Vector3.new(0, 2.5, 0)
+        local goal = tRoot.Position
         local dt = RunService.Heartbeat:Wait()
         local cur = pRoot.Position
         local diff = goal - cur
@@ -1082,52 +1168,126 @@ local function travelToFruit(object, token)
             break
         end
         pRoot.CFrame = CFrame.new(cur + diff.Unit * step) * rot
-    end
-
-    -- FASE 2: ficar em cima da fruta por um instante (solta a âncora p/ o toque funcionar)
-    pRoot.Anchored = false
-    local t0 = os.clock()
-    while os.clock() - t0 < 1.5 do
-        if aborted() then break end
-        local tRoot = getRoot(object)
-        if not tRoot then break end
-        pRoot.CFrame = CFrame.new(tRoot.Position + Vector3.new(0, 2, 0)) * pRoot.CFrame.Rotation
         pRoot.AssemblyLinearVelocity = Vector3.zero
         pRoot.AssemblyAngularVelocity = Vector3.zero
-        RunService.Heartbeat:Wait()
     end
 
+    -- FASE 2: ficar em cima da fruta até ela sumir do mapa (= foi pega)
+    local picked = false
+    local t0, lastTouch = os.clock(), 0
+    while os.clock() - t0 < 2.5 do
+        if aborted() then break end
+        if gone() then picked = true; break end
+        local tRoot = getRoot(object)
+        if not tRoot then break end
+        pRoot.CFrame = CFrame.new(tRoot.Position) * pRoot.CFrame.Rotation
+        pRoot.AssemblyLinearVelocity = Vector3.zero
+        pRoot.AssemblyAngularVelocity = Vector3.zero
+        if firetouchinterest and os.clock() - lastTouch > 0.25 then
+            lastTouch = os.clock()
+            pcall(function()
+                firetouchinterest(pRoot, tRoot, 0)
+                firetouchinterest(pRoot, tRoot, 1)
+            end)
+        end
+        RunService.Heartbeat:Wait()
+    end
     release()
-    return true
+    return picked or gone()
 end
 
-function startAutoTravel()
-    if autoTravelEnabled then return end
-    autoTravelEnabled = true
-    autoTravelToken = autoTravelToken + 1
-    local my = autoTravelToken
-    setStatus("Procurando frutas...")
-    task.spawn(function()
-        while running and autoTravelEnabled and my == autoTravelToken do
-            local target = getNearestFruit()
+do
+    local function heldFruits()
+        local list = {}
+        local function scan(container)
+            if not container then return end
+            for _, t in ipairs(container:GetChildren()) do
+                if t:IsA("Tool") and (t:FindFirstChild("EatRemote") or string.find(string.lower(t.Name), "fruit", 1, true)) then
+                    table.insert(list, t)
+                end
+            end
+        end
+        scan(LocalPlayer:FindFirstChildOfClass("Backpack"))
+        scan(LocalPlayer.Character)
+        return list
+    end
+
+    -- tenta guardar no inventário; retorna true se não sobrou nenhuma fruta na mão
+    local function tryStoreFruits()
+        local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+        local commF = remotes and remotes:FindFirstChild("CommF_")
+        if commF then
+            for _, tool in ipairs(heldFruits()) do
+                local done = false
+                task.spawn(function()
+                    pcall(function() commF:InvokeServer("StoreFruit", tool:GetAttribute("OriginalName") or tool.Name, tool) end)
+                    done = true
+                end)
+                local w = os.clock()
+                while not done and os.clock() - w < 3 do task.wait(0.1) end
+            end
+            task.wait(0.4)
+        end
+        return #heldFruits() == 0
+    end
+
+    local function setFind(text)
+        setStatus(text)
+        if hopStatus then hopStatus.Text = text end
+    end
+
+    local function findLoop(my)
+        local function alive() return running and autoFindEnabled and my == autoFindToken end
+        local blocked = false -- inventário cheio / já tem a fruta: só troca de servidor
+        while alive() do
+            local target = (not blocked) and getNearestFruit() or nil
             if target and target.Parent then
-                setStatus("Voando até " .. target.Name)
-                if travelToFruit(target, my) and target.Parent then
-                    visited[target] = os.clock() + 20 -- ainda está lá? ignora por 20s e vai pra próxima
+                setFind("Coletando " .. target.Name)
+                local picked = travelToFruit(target, my)
+                if not alive() then break end
+                if picked then
+                    task.wait(0.4)
+                    if tryStoreFruits() then
+                        setFind("Guardada ✓")
+                    else
+                        blocked = true
+                        setFind("Inventário cheio")
+                    end
+                elseif target:IsDescendantOf(Workspace) then
+                    visited[target] = os.clock() + 600 -- não deu pra pegar (provavelmente já tem): ignora
+                    setFind("Não pegou, pulando")
                 end
                 task.wait(0.3)
             else
-                setStatus("Nenhuma fruta no alcance")
-                task.wait(0.5)
+                local interrupted = false
+                for t = hopTimerValue, 1, -1 do
+                    if not alive() then return end
+                    if not blocked and getNearestFruit() then interrupted = true; break end
+                    setFind("Hop em " .. t .. "s")
+                    task.wait(1)
+                end
+                if not interrupted and alive() then
+                    setFind("Trocando de servidor")
+                    performServerHop()
+                    task.wait(8)
+                end
             end
         end
-    end)
-end
+    end
 
-function stopAutoTravel()
-    autoTravelEnabled = false
-    autoTravelToken = autoTravelToken + 1
-    setStatus("Parado")
+    function startAutoFind()
+        autoFindEnabled = true
+        autoFindToken = autoFindToken + 1
+        setFind("Procurando...")
+        task.spawn(findLoop, autoFindToken)
+    end
+
+    function stopAutoFind()
+        autoFindEnabled = false
+        autoFindToken = autoFindToken + 1
+        setStatus("Parado")
+        if hopStatus then hopStatus.Text = "Desativado" end
+    end
 end
 
 local scanClock = 0
@@ -1138,46 +1298,168 @@ connect(RunService.Heartbeat, function(dt)
 end)
 
 -- ==========================================
--- INICIAR
+-- INICIAR  (loading -> key -> loading -> hub)
 -- ==========================================
 setTab(1, true)
 scanAll()
 updateCount()
 
-task.spawn(function()
-    local fadeIn = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    tw(blur, TweenInfo.new(0.6), {Size = 24})
-    tw(Splash.frame, fadeIn, {BackgroundTransparency = 0.35})
-    tw(Splash.title, fadeIn, {TextTransparency = 0})
-    tw(Splash.track, fadeIn, {BackgroundTransparency = 0.85})
-    tw(Splash.fill, fadeIn, {BackgroundTransparency = 0})
-    task.wait(0.6)
+do
+    local FADE_IN = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    local FADE_OUT = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 
-    local steps = {
-        {0.25, "Iniciando..."},
-        {0.55, "Carregando módulos"},
-        {0.82, "Processando configurações"},
-        {1, "Preparando interface"},
-    }
-    for _, st in ipairs(steps) do
-        if not running then return end
-        Splash.status.Text = st[2]
-        tw(Splash.status, TweenInfo.new(0.25), {TextTransparency = 0.7})
-        tw(Splash.fill, TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.fromScale(st[1], 1)})
+    local function splashIn()
+        Splash.frame.Visible = true
+        Splash.fill.Size = UDim2.fromScale(0, 1)
+        Splash.status.Text = ""
+        tw(blur, TweenInfo.new(0.6), {Size = 24})
+        tw(Splash.frame, FADE_IN, {BackgroundTransparency = 0.35})
+        tw(Splash.icon, FADE_IN, {GroupTransparency = 0})
+        tw(Splash.title, FADE_IN, {TextTransparency = 0})
+        tw(Splash.track, FADE_IN, {BackgroundTransparency = 0.85})
+        tw(Splash.fill, FADE_IN, {BackgroundTransparency = 0})
         task.wait(0.6)
     end
-    task.wait(0.15)
-    if not running then return end
 
-    local fadeOut = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-    tw(Splash.frame, fadeOut, {BackgroundTransparency = 1})
-    tw(Splash.title, fadeOut, {TextTransparency = 1})
-    tw(Splash.track, fadeOut, {BackgroundTransparency = 1})
-    tw(Splash.fill, fadeOut, {BackgroundTransparency = 1})
-    tw(Splash.status, fadeOut, {TextTransparency = 1})
-    tw(blur, TweenInfo.new(0.5), {Size = 10})
-    tw(main, TI_OUT, {GroupTransparency = 0})
-    tw(mainScale, TI_OUT, {Scale = 1})
-    task.wait(0.6)
-    Splash.frame:Destroy()
-end)
+    local function splashRun(steps)
+        for _, st in ipairs(steps) do
+            if not running then return false end
+            Splash.status.Text = st[2]
+            tw(Splash.status, TweenInfo.new(0.25), {TextTransparency = 0.7})
+            tw(Splash.fill, TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.fromScale(st[1], 1)})
+            task.wait(0.6)
+        end
+        task.wait(0.15)
+        return running
+    end
+
+    local function splashOut()
+        tw(Splash.frame, FADE_OUT, {BackgroundTransparency = 1})
+        tw(Splash.icon, FADE_OUT, {GroupTransparency = 1})
+        tw(Splash.title, FADE_OUT, {TextTransparency = 1})
+        tw(Splash.track, FADE_OUT, {BackgroundTransparency = 1})
+        tw(Splash.fill, FADE_OUT, {BackgroundTransparency = 1})
+        tw(Splash.status, FADE_OUT, {TextTransparency = 1})
+        task.delay(0.6, function()
+            if Splash.frame and Splash.frame.Parent then Splash.frame.Visible = false end
+        end)
+    end
+
+    local function revealHub()
+        splashOut()
+        tw(blur, TweenInfo.new(0.5), {Size = 10})
+        main.Visible = true
+        tw(main, TI_OUT, {GroupTransparency = 0})
+        tw(mainScale, TI_OUT, {Scale = 1})
+        task.wait(0.6)
+        if Splash.frame then Splash.frame:Destroy() end
+        if running and autoFindEnabled then startAutoFind() end
+    end
+
+    -- janela de key: mesmo estilo da janela principal
+    local function buildKeyWindow()
+        local win = make("CanvasGroup", {
+            Name = "KeyWindow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(380, 272), BackgroundTransparency = C.Transparencia, BorderSizePixel = 0,
+            GroupTransparency = 1, ZIndex = 6, Visible = false
+        }, gui)
+        bind(win, "BackgroundColor3", "GLASS_BG")
+        corner(win, 14)
+        bind(make("UIStroke", {Transparency = 0.85, Thickness = 1}, win), "Color", "BORDER")
+        local scale = make("UIScale", {Scale = 0.88}, win)
+
+        local top = make("Frame", {Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, win)
+        createMarsIcon(top, 34, {Position = UDim2.fromOffset(15, 11)})
+        txt(top, {Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(160, 18), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
+        txt(top, {Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(160, 14), Font = Enum.Font.GothamSemibold, Text = "[Key System]", TextSize = 10}, "MUTED")
+        local kClose = make("TextButton", {Position = UDim2.new(1, -34, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextSize = 20, AutoButtonColor = false}, top)
+        bind(kClose, "TextColor3", "MUTED")
+        connect(kClose.MouseEnter, function() tw(kClose, TweenInfo.new(0.15), {TextColor3 = RED}) end)
+        connect(kClose.MouseLeave, function() tw(kClose, TweenInfo.new(0.15), {TextColor3 = C.MUTED}) end)
+        connect(kClose.MouseButton1Click, Hub.close)
+        local line = make("Frame", {Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, win)
+        bind(line, "BackgroundColor3", "BORDER")
+
+        local body = make("Frame", {Position = UDim2.fromOffset(0, 57), Size = UDim2.new(1, 0, 1, -57), BackgroundTransparency = 1}, win)
+        make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, body)
+        make("UIPadding", {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14)}, body)
+
+        pageTitle(body, "Validar Key")
+        sectionHeader(body, "ACESSO")
+        local card = newCard(body, 42)
+        local box = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Cole sua key aqui...", Text = "", TextSize = 12, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, card)
+        bind(box, "TextColor3", "TEXT")
+        bind(box, "PlaceholderColor3", "MUTED")
+        local btn = accentButton(body, "Validar Key")
+        local status = txt(body, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
+
+        return {win = win, scale = scale, box = box, btn = btn, status = status}
+    end
+
+    task.spawn(function()
+        splashIn()
+        if not splashRun({
+            {0.25, "Iniciando..."},
+            {0.55, "Carregando módulos"},
+            {0.82, "Processando configurações"},
+            {1, "Preparando interface"},
+        }) then return end
+
+        if savedKey ~= VALID_KEY then
+            -- TELA DE KEY
+            splashOut()
+            local K = buildKeyWindow()
+            tw(blur, TweenInfo.new(0.5), {Size = 18})
+            K.win.Visible = true
+            tw(K.win, TI_OUT, {GroupTransparency = 0})
+            tw(K.scale, TI_OUT, {Scale = 1})
+
+            local validated = false
+            local function submit()
+                if validated or not running then return end
+                local k = trimStr(K.box.Text)
+                if k == "" then
+                    K.status.Text = "Digite a key."
+                    K.status.TextColor3 = RED
+                elseif k == VALID_KEY then
+                    validated = true
+                    K.status.Text = "Key válida!"
+                    K.status.TextColor3 = C.ACCENT
+                else
+                    K.status.Text = "Key inválida."
+                    K.status.TextColor3 = RED
+                    task.spawn(function()
+                        for _, dx in ipairs({-7, 7, -4, 4, 0}) do
+                            tw(K.win, TweenInfo.new(0.04), {Position = UDim2.new(0.5, dx, 0.5, 0)})
+                            task.wait(0.045)
+                        end
+                    end)
+                end
+            end
+            connect(K.btn.MouseButton1Click, submit)
+            connect(K.box.FocusLost, function(enter) if enter then submit() end end)
+
+            while running and not validated do task.wait(0.1) end
+            if not running then return end
+
+            savedKey = VALID_KEY
+            saveSettings()
+            task.wait(0.5)
+            tw(K.win, TI_IN, {GroupTransparency = 1})
+            tw(K.scale, TI_IN, {Scale = 0.92})
+            task.wait(0.4)
+            K.win:Destroy()
+
+            -- SEGUNDO LOADING (pós-validação)
+            splashIn()
+            if not splashRun({
+                {0.3, "Validando key..."},
+                {0.6, "Key aprovada"},
+                {0.85, "Carregando interface"},
+                {1, "Abrindo Mars Hub"},
+            }) then return end
+        end
+
+        revealHub()
+    end)
+end
