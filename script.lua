@@ -835,23 +835,65 @@ end
 -- ==========================================
 -- DYNAMIC ISLAND
 -- ==========================================
-local ISLAND_W, ISLAND_H = 200, 34
+local ISLAND_W, ISLAND_H = 270, 52
+-- container transparente: o brilho (glow) fica fora da pílula, por isso não corta (clip) os filhos
 local island = make("Frame", {
-    Name = "DynamicIsland", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
-    Size = UDim2.fromOffset(ISLAND_H, ISLAND_H), BackgroundTransparency = 0.05, BorderSizePixel = 0,
-    Visible = false, ClipsDescendants = true, ZIndex = 20
+    Name = "DynamicIsland", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14),
+    Size = UDim2.fromOffset(ISLAND_H, ISLAND_H), BackgroundTransparency = 1, BorderSizePixel = 0,
+    Visible = false, ZIndex = 20
 }, gui)
-bind(island, "BackgroundColor3", "GLASS_BG")
-corner(island, 17)
-bind(make("UIStroke", {Transparency = 0.4, Thickness = 1.5}, island), "Color", "ACCENT")
-local islandDot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 17, 0.5, 0), Size = UDim2.fromOffset(8, 8), BorderSizePixel = 0, ZIndex = 21}, island)
-bind(islandDot, "BackgroundColor3", "ACCENT")
-corner(islandDot, 4)
-local islandText = txt(island, {Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -38, 1, 0), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 12, TextTransparency = 1, ZIndex = 21, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
-local islandBtn = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 22}, island)
+
+do -- brilho em camadas (de fora pra dentro)
+    local function glow(offset, transparency, z)
+        local f = make("Frame", {Position = UDim2.fromOffset(-offset, -offset), Size = UDim2.new(1, offset * 2, 1, offset * 2), BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = z}, island)
+        bind(f, "BackgroundColor3", "ACCENT")
+        corner(f, ISLAND_H / 2 + offset)
+    end
+    glow(10, 0.94, 1)
+    glow(6, 0.88, 2)
+    glow(3, 0.76, 3)
+end
+
+local islandBg = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.04, BorderSizePixel = 0, ZIndex = 4}, island)
+bind(islandBg, "BackgroundColor3", "GLASS_BG")
+corner(islandBg, ISLAND_H / 2)
+bind(make("UIStroke", {Transparency = 0.05, Thickness = 1.5}, islandBg), "Color", "ACCENT")
+
+-- degradê: some à esquerda e vai tingindo com a cor do tema para a direita
+local islandTint = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 5}, island)
+bind(islandTint, "BackgroundColor3", "ACCENT")
+corner(islandTint, ISLAND_H / 2)
+make("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.6)}), Rotation = 15}, islandTint)
+
+local islandContent = make("CanvasGroup", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 6}, island)
+make("UICorner", {CornerRadius = UDim.new(0, ISLAND_H / 2)}, islandContent)
+local islandAvatar = createMarsIcon(islandContent, 36, {Position = UDim2.fromOffset(8, 8)})
+bind(make("UIStroke", {Thickness = 1.5, Transparency = 0.1}, islandAvatar), "Color", "ACCENT")
+txt(islandContent, {Position = UDim2.fromOffset(52, 7), Size = UDim2.fromOffset(115, 18), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
+local islandText = txt(islandContent, {Position = UDim2.fromOffset(52, 26), Size = UDim2.fromOffset(115, 16), Font = Enum.Font.Gotham, Text = "Click to open", TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd}, "MUTED")
+
+local ONLINE_GREEN = Color3.fromRGB(70, 215, 130)
+local islandDot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(178, 14), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = ONLINE_GREEN, BorderSizePixel = 0}, islandContent)
+corner(islandDot, 3)
+local onlineLabel = txt(islandContent, {Position = UDim2.fromOffset(188, 5), Size = UDim2.fromOffset(74, 18), Font = Enum.Font.GothamBold, Text = "ONLINE", TextSize = 10}, nil)
+onlineLabel.TextColor3 = ONLINE_GREEN
+
+do
+    local function badge(text, x, w, accent)
+        local bdg = make("Frame", {Position = UDim2.fromOffset(x, 28), Size = UDim2.fromOffset(w, 18), BackgroundTransparency = accent and 0.5 or 0.35, BorderSizePixel = 0}, islandContent)
+        bind(bdg, "BackgroundColor3", accent and "ACCENT" or "GLASS_BG_2")
+        corner(bdg, 9)
+        if not accent then bind(make("UIStroke", {Transparency = 0.75, Thickness = 1}, bdg), "Color", "BORDER") end
+        txt(bdg, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = text, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center}, accent and "TEXT" or "MUTED")
+    end
+    badge("V16", 172, 44, true)
+    badge("LCtrl", 220, 42, false)
+end
+
+local islandBtn = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 7}, island)
 
 local function pulseIsland()
-    tw(islandDot, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), {Size = UDim2.fromOffset(15, 15)})
+    tw(islandDot, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), {Size = UDim2.fromOffset(11, 11)})
 end
 
 -- ==========================================
@@ -874,10 +916,10 @@ local function minimize()
         if not running then return end
         main.Visible = false
         island.Size = UDim2.fromOffset(ISLAND_H, ISLAND_H)
-        islandText.TextTransparency = 1
+        islandContent.GroupTransparency = 1
         island.Visible = true
         tw(island, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.fromOffset(ISLAND_W, ISLAND_H)})
-        tw(islandText, TweenInfo.new(0.3), {TextTransparency = 0})
+        tw(islandContent, TweenInfo.new(0.35), {GroupTransparency = 0})
         task.delay(0.5, function() animating = false end)
     end)
 end
@@ -885,7 +927,7 @@ end
 local function restore()
     if animating or not isMinimized then return end
     animating, isMinimized = true, false
-    tw(islandText, TweenInfo.new(0.15), {TextTransparency = 1})
+    tw(islandContent, TweenInfo.new(0.15), {GroupTransparency = 1})
     tw(island, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Size = UDim2.fromOffset(ISLAND_H, ISLAND_H)})
     task.delay(0.3, function()
         if not running then return end
@@ -903,6 +945,12 @@ end
 
 connect(minimizeButton.MouseButton1Click, minimize)
 connect(islandBtn.MouseButton1Click, restore)
+connect(UserInputService.InputBegan, function(input, processed)
+    if processed or not Hub.ready or not running then return end
+    if input.KeyCode == Enum.KeyCode.LeftControl then
+        if isMinimized then restore() else minimize() end
+    end
+end)
 
 function Hub.close()
     if not running then return end
@@ -1037,7 +1085,7 @@ local function updateCount()
     local n = 0
     for _ in pairs(entries) do n = n + 1 end
     countValue.Text = n == 0 and "Nenhuma" or tostring(n)
-    islandText.Text = "Mars Hub  •  " .. n .. (n == 1 and " fruta" or " frutas")
+    islandText.Text = n == 0 and "Click to open" or (n .. (n == 1 and " fruta" or " frutas") .. " • Click to open")
 end
 
 local function addListEntry(object)
@@ -1349,6 +1397,7 @@ do
         splashOut()
         tw(blur, TweenInfo.new(0.5), {Size = 10})
         main.Visible = true
+        Hub.ready = true
         tw(main, TI_OUT, {GroupTransparency = 0})
         tw(mainScale, TI_OUT, {Scale = 1})
         task.wait(0.6)
