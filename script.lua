@@ -47,14 +47,18 @@ local Temas = {
         BORDER = Color3.fromRGB(0, 255, 255),
         Transparencia = 0.1
     },
-    iOS_Liquid = {
-        ACCENT = Color3.fromRGB(0, 122, 255),
-        GLASS_BG = Color3.fromRGB(215, 215, 222),
-        GLASS_BG_2 = Color3.fromRGB(245, 245, 250),
-        TEXT = Color3.fromRGB(25, 25, 30),
-        MUTED = Color3.fromRGB(95, 95, 105),
+    iOS_Liquid = { -- vidro fosco translúcido, borda com brilho, texto branco
+        ACCENT = Color3.fromRGB(10, 132, 255),
+        GLASS_BG = Color3.fromRGB(26, 32, 34),
+        GLASS_BG_2 = Color3.fromRGB(84, 94, 94),
+        TEXT = Color3.fromRGB(255, 255, 255),
+        MUTED = Color3.fromRGB(208, 216, 214),
         BORDER = Color3.fromRGB(255, 255, 255),
-        Transparencia = 0.2
+        Transparencia = 0.5,
+        Blur = 20,
+        Gloss = true,
+        TabSel = Color3.fromRGB(8, 12, 12),
+        TabSelT = 0.4
     }
 }
 
@@ -237,8 +241,26 @@ local main = make("CanvasGroup", {
 }, gui)
 bind(main, "BackgroundColor3", "GLASS_BG")
 corner(main, 14)
-bind(make("UIStroke", {Transparency = 0.85, Thickness = 1}, main), "Color", "BORDER")
+local mainStroke = make("UIStroke", {Transparency = 0.85, Thickness = 1}, main)
+bind(mainStroke, "Color", "BORDER")
 local mainScale = make("UIScale", {Scale = 0.88}, main)
+
+-- Liquid Glass: reflexo suave no topo + borda que brilha nos cantos
+local mainSheen = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 1, Visible = false}, main)
+make("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.84), NumberSequenceKeypoint.new(0.22, 0.94),
+    NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 0.93)
+})}, mainSheen)
+local rimGradient = make("UIGradient", {Rotation = 35, Enabled = false, Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.65),
+    NumberSequenceKeypoint.new(0.7, 0.65), NumberSequenceKeypoint.new(1, 0.1)
+})}, mainStroke)
+onTheme(function()
+    local gloss = C.Gloss == true
+    mainSheen.Visible = gloss
+    rimGradient.Enabled = gloss
+    tw(mainStroke, TweenInfo.new(0.4), {Thickness = gloss and 1.5 or 1, Transparency = gloss and 0.2 or 0.85})
+end)
 
 -- Topbar
 local topbar = make("Frame", {Name = "Topbar", Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, main)
@@ -311,16 +333,164 @@ local function createPage()
     return page
 end
 
-local pageInfo, pageFruit, pageFind, pageHop, pageJob, pageWebhook, pageTheme = createPage(), createPage(), createPage(), createPage(), createPage(), createPage(), createPage()
+local pageInfo, pageFruit, pageStock, pageFind, pageHop, pageJob, pageWebhook, pageTheme = createPage(), createPage(), createPage(), createPage(), createPage(), createPage(), createPage(), createPage()
+
+-- ==========================================
+-- ÍCONES DE LINHA (desenhados com UI, na cor do tema)
+-- ==========================================
+local ICONS = {}
+local function arcSegs(cx, cy, r, a0, a1)
+    local segs, prev = {}, nil
+    local n = math.max(2, math.ceil(math.abs(a1 - a0) / 30))
+    for i = 0, n do
+        local a = math.rad(a0 + (a1 - a0) * i / n)
+        local p = {cx + r * math.cos(a), cy + r * math.sin(a)}
+        if prev then table.insert(segs, {prev[1], prev[2], p[1], p[2]}) end
+        prev = p
+    end
+    return segs
+end
+local function poly(points, closed)
+    local segs = {}
+    for i = 1, #points - 1 do
+        table.insert(segs, {points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]})
+    end
+    if closed then
+        table.insert(segs, {points[#points][1], points[#points][2], points[1][1], points[1][2]})
+    end
+    return segs
+end
+local function merge(...)
+    local out = {}
+    for _, t in ipairs({...}) do
+        for _, sg in ipairs(t) do table.insert(out, sg) end
+    end
+    return out
+end
+
+ICONS.dot = {rings = {{12, 12, 6}}}
+ICONS.info = {rings = {{12, 12, 9}}, lines = {{12, 11, 12, 17}}, dots = {{12, 7.6}}}
+ICONS.sword = {lines = {{19, 5, 9, 15}, {6, 12, 12, 18}, {9, 15, 5, 19}}, dots = {{4, 20}}}
+ICONS.crown = {lines = merge(poly({{4, 18}, {20, 18}}), poly({{4, 18}, {4, 8}, {8.5, 13}, {12, 6}, {15.5, 13}, {20, 8}, {20, 18}}))}
+ICONS.vortex = {rings = {{12, 12, 9}, {12, 12, 4.5}}, dots = {{12, 12}}}
+ICONS.flame = {lines = poly({{12, 3}, {18, 11}, {18, 16}, {15, 20}, {9, 20}, {6, 16}, {6, 11}}, true)}
+ICONS.moon = {lines = merge(arcSegs(12, 12, 9, 45, 315), arcSegs(19, 12, 6.39, 95.7, 264.3))}
+ICONS.user = {rings = {{12, 8, 4}}, lines = arcSegs(12, 21, 8, 180, 360)}
+ICONS.flag = {lines = merge(poly({{6, 3}, {6, 21}}), poly({{6, 4}, {18, 4}, {14, 8}, {18, 12}, {6, 12}}))}
+ICONS.nav = {lines = poly({{3, 11}, {22, 2}, {13, 21}, {11, 13}}, true)}
+ICONS.sliders = {lines = {{4, 7, 20, 7}, {4, 17, 20, 17}}, rings = {{9, 7, 2.4}, {15, 17, 2.4}}}
+ICONS.palette = {rings = {{12, 12, 9}}, dots = {{8, 10}, {12, 7.5}, {16, 10}, {9.5, 15}}}
+ICONS.apple = {rings = {{12, 14, 7.5}}, lines = {{12, 6.5, 12, 3.5}, {12, 5, 16, 3}}}
+ICONS.server = {rects = {{3, 3, 18, 7, 2.5}, {3, 14, 18, 7, 2.5}}, dots = {{7, 6.5}, {7, 17.5}}}
+ICONS.sparkles = {lines = poly({{12, 2}, {14.5, 9.5}, {22, 12}, {14.5, 14.5}, {12, 22}, {9.5, 14.5}, {2, 12}, {9.5, 9.5}}, true)}
+ICONS.scroll = {rects = {{5, 3, 14, 18, 2}}, lines = {{9, 8, 15, 8}, {9, 12, 15, 12}, {9, 16, 13, 16}}}
+ICONS.skull = {rings = {{12, 10, 7}}, dots = {{9.5, 10}, {14.5, 10}}, lines = poly({{9, 16.5}, {9, 21}, {15, 21}, {15, 16.5}})}
+ICONS.gift = {rects = {{4, 10, 16, 10, 1.5}, {3, 6, 18, 4, 1.5}}, lines = {{12, 6, 12, 20}}}
+ICONS.ghost = {lines = merge(poly({{6, 20}, {6, 10}}), arcSegs(12, 10, 6, 180, 360), poly({{18, 10}, {18, 20}, {15, 17}, {12, 20}, {9, 17}, {6, 20}})), dots = {{9.5, 10}, {14.5, 10}}}
+ICONS.radiation = {rings = {{12, 12, 9}, {12, 12, 2}}, lines = {{12, 3.5, 12, 8}, {4.6, 16.2, 8.5, 14}, {19.4, 16.2, 15.5, 14}}}
+ICONS.bat = {lines = poly({{12, 8}, {6, 5}, {2, 10}, {5, 12}, {8, 13}, {12, 19}, {16, 13}, {19, 12}, {22, 10}, {18, 5}}, true)}
+ICONS.box = {rects = {{3, 4, 18, 4, 1}, {4, 8, 16, 12, 1.5}}, lines = {{10, 12, 14, 12}}}
+ICONS.gear = {rings = {{12, 12, 6}, {12, 12, 2.4}}, lines = {{12, 2.5, 12, 5}, {12, 19, 12, 21.5}, {2.5, 12, 5, 12}, {19, 12, 21.5, 12}, {5.3, 5.3, 7.1, 7.1}, {16.9, 16.9, 18.7, 18.7}, {5.3, 18.7, 7.1, 16.9}, {16.9, 7.1, 18.7, 5.3}}}
+ICONS.cluster = {rings = {{9, 12, 3}, {15, 12, 3}, {12, 17, 3}, {12, 7, 3}}, lines = {{12, 4, 15, 2}}}
+ICONS.bot = {rects = {{5, 8, 14, 11, 3}}, dots = {{9.5, 13}, {14.5, 13}}, lines = {{12, 8, 12, 4}, {9, 17, 15, 17}}}
+ICONS.door = {rects = {{6, 3, 12, 18, 2}}, dots = {{15, 12}}}
+ICONS.fog = {lines = {{4, 8, 18, 8}, {6, 12, 20, 12}, {4, 16, 15, 16}}}
+ICONS.bulb = {rings = {{12, 10, 6}}, lines = {{9.5, 18, 14.5, 18}, {10.5, 21, 13.5, 21}}}
+ICONS.shield = {lines = poly({{12, 3}, {19, 6}, {19, 12}, {12, 21}, {5, 12}, {5, 6}}, true)}
+ICONS.zzz = {lines = poly({{6, 6}, {14, 6}, {6, 14}, {14, 14}})}
+ICONS.chart = {lines = {{7, 20, 7, 12}, {12, 20, 12, 6}, {17, 20, 17, 14}}}
+ICONS.waves = {lines = poly({{2, 14}, {6, 10}, {10, 14}, {14, 10}, {18, 14}, {22, 10}})}
+ICONS.tag = {lines = poly({{3, 12}, {12, 3}, {21, 3}, {21, 12}, {12, 21}}, true), dots = {{16.5, 7.5}}}
+ICONS.timer = {rings = {{12, 13, 8}}, lines = {{12, 13, 12, 8}, {12, 13, 15, 15}, {10, 3, 14, 3}}}
+ICONS.search = {rings = {{10, 10, 6}}, lines = {{14.5, 14.5, 21, 21}}}
+ICONS.bolt = {lines = poly({{13, 2}, {5, 13}, {12, 13}, {11, 22}, {19, 10}, {12, 10}}, true)}
+ICONS.volcano = {lines = merge(poly({{3, 20}, {9, 9}, {15, 9}, {21, 20}}), poly({{9, 9}, {8, 5}}), poly({{15, 9}, {16, 5}}))}
+ICONS.boat = {lines = merge(poly({{12, 3}, {12, 17}}), poly({{12, 5}, {19, 15}, {12, 15}}), poly({{4, 18}, {20, 18}, {17, 21}, {7, 21}}, true))}
+ICONS.coin = {rings = {{12, 12, 9}, {12, 12, 5.5}}}
+ICONS.pin = {lines = merge(arcSegs(12, 9, 7, 180, 360), poly({{19, 9}, {12, 22}, {5, 9}})), rings = {{12, 9, 2.5}}}
+ICONS.eye = {lines = poly({{2, 12}, {7, 7}, {17, 7}, {22, 12}, {17, 17}, {7, 17}}, true), rings = {{12, 12, 3}}}
+ICONS.refresh = {lines = merge(arcSegs(12, 12, 8, 20, 300), poly({{16, 4}, {20, 4}, {20, 8}}))}
+ICONS.idcard = {rects = {{3, 5, 18, 14, 2.5}}, rings = {{9, 11, 2.2}}, lines = {{14, 10, 18, 10}, {14, 14, 18, 14}, {6, 16.5, 12, 16.5}}}
+ICONS.send = {lines = poly({{3, 3}, {21, 12}, {3, 21}, {7, 12}}, true)}
+ICONS.signal = {rings = {{12, 12, 2}}, lines = merge(arcSegs(12, 12, 6, -45, 45), arcSegs(12, 12, 6, 135, 225), arcSegs(12, 12, 10, -45, 45), arcSegs(12, 12, 10, 135, 225))}
+local function ellipseSegs(cx, cy, rx, ry, rot)
+    local segs, prev = {}, nil
+    local cr, sr = math.cos(math.rad(rot)), math.sin(math.rad(rot))
+    for i = 0, 24 do
+        local a = math.rad(i * 15)
+        local x, y = rx * math.cos(a), ry * math.sin(a)
+        local p = {cx + x * cr - y * sr, cy + x * sr + y * cr}
+        if prev then table.insert(segs, {prev[1], prev[2], p[1], p[2]}) end
+        prev = p
+    end
+    return segs
+end
+ICONS.planet = {rings = {{12, 12, 5}}, lines = ellipseSegs(12, 12, 10.5, 3.6, -25)}
+ICONS.magnet = {lines = merge(poly({{6, 3}, {6, 11}}), arcSegs(12, 11, 6, 180, 0), poly({{18, 11}, {18, 3}}), poly({{3, 3}, {9, 3}}), poly({{15, 3}, {21, 3}}))}
+ICONS.bell = {lines = merge(arcSegs(12, 10, 6, 180, 360), poly({{6, 10}, {6, 15}, {4, 17}, {20, 17}, {18, 15}, {18, 10}})), dots = {{12, 20.5}}}
+
+local GLYPHS = {
+    ["ℹ"] = "info", ["⚔"] = "sword", ["👑"] = "crown", ["🌀"] = "vortex", ["🐉"] = "flame", ["🐲"] = "flame",
+    ["🔥"] = "flame", ["💧"] = "flame", ["🦖"] = "flame", ["🌙"] = "moon", ["🌕"] = "moon", ["🧬"] = "user",
+    ["👤"] = "user", ["🏁"] = "flag", ["🧭"] = "nav", ["🛠"] = "sliders", ["🎨"] = "palette", ["🍎"] = "apple",
+    ["🆔"] = "idcard", ["📨"] = "send", ["🔁"] = "refresh", ["📦"] = "box", ["🏷"] = "tag", ["🌊"] = "waves",
+    ["📜"] = "scroll", ["💀"] = "skull", ["☠"] = "skull", ["👹"] = "skull", ["🎁"] = "gift", ["👻"] = "ghost",
+    ["☢"] = "radiation", ["🦇"] = "bat", ["⚙"] = "gear", ["🍇"] = "cluster", ["🤖"] = "bot", ["🚪"] = "door",
+    ["🌫"] = "fog", ["💡"] = "bulb", ["🛡"] = "shield", ["😴"] = "zzz", ["📊"] = "chart", ["⏱"] = "timer",
+    ["🔎"] = "search", ["⚡"] = "bolt", ["🌋"] = "volcano", ["⛵"] = "boat", ["✨"] = "sparkles", ["💰"] = "coin",
+    ["📍"] = "pin", ["👁"] = "eye", ["📡"] = "signal", ["🔔"] = "bell",
+    ["🪐"] = "planet", ["🧲"] = "magnet", ["🚢"] = "boat", ["🏝"] = "pin", ["🐋"] = "waves", ["🔍"] = "search",
+}
+
+-- desenha o ícone com linhas finas; retorna {frame, paint(cor, tweenInfo?)}
+local function createIcon(parent, name, size, props)
+    local def = ICONS[name] or ICONS.dot
+    local holder = make("Frame", {Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0}, parent)
+    for k, v in pairs(props or {}) do holder[k] = v end
+    local s = size / 24
+    local th = math.max(1.5, size / 13)
+    local parts = {}
+    for _, l in ipairs(def.lines or {}) do
+        local dx, dy = (l[3] - l[1]) * s, (l[4] - l[2]) * s
+        local len = math.sqrt(dx * dx + dy * dy)
+        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((l[1] + l[3]) / 2 * s, (l[2] + l[4]) / 2 * s), Size = UDim2.fromOffset(len + th * 0.5, th), Rotation = math.deg(math.atan2(dy, dx)), BorderSizePixel = 0}, holder)
+        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
+        table.insert(parts, {inst = f, fill = true})
+    end
+    for _, r in ipairs(def.rings or {}) do
+        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(r[1] * s, r[2] * s), Size = UDim2.fromOffset(r[3] * 2 * s, r[3] * 2 * s), BackgroundTransparency = 1, BorderSizePixel = 0}, holder)
+        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
+        table.insert(parts, {inst = make("UIStroke", {Thickness = th}, f), fill = false})
+    end
+    for _, r in ipairs(def.rects or {}) do
+        local f = make("Frame", {Position = UDim2.fromOffset(r[1] * s, r[2] * s), Size = UDim2.fromOffset(r[3] * s, r[4] * s), BackgroundTransparency = 1, BorderSizePixel = 0}, holder)
+        make("UICorner", {CornerRadius = UDim.new(0, (r[5] or 1) * s)}, f)
+        table.insert(parts, {inst = make("UIStroke", {Thickness = th}, f), fill = false})
+    end
+    for _, d in ipairs(def.dots or {}) do
+        local dia = math.max(2.5, 2.8 * s)
+        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(d[1] * s, d[2] * s), Size = UDim2.fromOffset(dia, dia), BorderSizePixel = 0}, holder)
+        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
+        table.insert(parts, {inst = f, fill = true})
+    end
+    local function paint(color, info)
+        for _, p in ipairs(parts) do
+            local prop = p.fill and "BackgroundColor3" or "Color"
+            if info then tw(p.inst, info, {[prop] = color}) else p.inst[prop] = color end
+        end
+    end
+    paint(C.ACCENT, nil)
+    return {frame = holder, paint = paint}
+end
 
 local tabs, currentTab = {}, 1
 local function paintTabs(instant)
     local info = instant and TweenInfo.new(0) or TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
     for i, t in ipairs(tabs) do
         local active = (i == currentTab)
-        tw(t.btn, info, {BackgroundColor3 = C.ACCENT, BackgroundTransparency = active and 0.85 or 1})
+        tw(t.btn, info, {BackgroundColor3 = C.TabSel or C.ACCENT, BackgroundTransparency = active and (C.TabSelT or 0.85) or 1})
         tw(t.bar, info, {BackgroundColor3 = C.ACCENT, BackgroundTransparency = active and 0 or 1})
-        tw(t.icon, info, {TextColor3 = active and C.ACCENT or C.MUTED})
+        t.icon.paint(active and C.ACCENT or C.MUTED, info)
         tw(t.label, info, {TextColor3 = active and C.TEXT or C.MUTED})
     end
 end
@@ -349,7 +519,13 @@ local function createTab(icon, text, page)
     corner(btn, 8)
     local bar = make("Frame", {Position = UDim2.new(0, 0, 0.5, -8), Size = UDim2.fromOffset(3, 16), BorderSizePixel = 0, BackgroundTransparency = 1}, btn)
     corner(bar, 2)
-    local ic = txt(btn, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(22, 30), Font = Enum.Font.Gotham, Text = icon, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center}, nil)
+    local ic
+    if GLYPHS[icon] then
+        ic = createIcon(btn, GLYPHS[icon], 18, {Position = UDim2.fromOffset(12, 6)})
+    else
+        local lbl = txt(btn, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(22, 30), Font = Enum.Font.Gotham, Text = icon, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center}, nil)
+        ic = {paint = function(color, tinfo) tw(lbl, tinfo, {TextColor3 = color}) end}
+    end
     local lb = txt(btn, {Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -40, 1, 0), Font = Enum.Font.GothamSemibold, Text = text, TextSize = 12}, nil)
     table.insert(tabs, {btn = btn, bar = bar, icon = ic, label = lb, page = page, text = text})
     connect(btn.MouseButton1Click, function() setTab(idx, false) end)
@@ -359,6 +535,7 @@ navLabel("GERAL")
 createTab("ℹ", "Info", pageInfo)
 navLabel("FRUIT NOTIFIER")
 createTab("🍎", "Fruits", pageFruit)
+createTab("📦", "Stock", pageStock)
 createTab("🧭", "Hop", pageFind)
 createTab("🔁", "Hop Settings", pageHop)
 createTab("🆔", "Job ID", pageJob)
@@ -397,7 +574,14 @@ local function iconBox(card, glyph)
     local box = make("Frame", {Position = UDim2.new(0, 10, 0.5, -16), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 0.82, BorderSizePixel = 0}, card)
     bind(box, "BackgroundColor3", "ACCENT")
     corner(box, 8)
-    txt(box, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.Gotham, Text = glyph, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center}, "ACCENT")
+    if GLYPHS[glyph] then
+        local ic = createIcon(box, GLYPHS[glyph], 18, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5)})
+        onTheme(function(instant)
+            ic.paint(C.ACCENT, (not instant) and TweenInfo.new(0.3) or nil)
+        end)
+    else
+        txt(box, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.Gotham, Text = glyph, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center}, "ACCENT")
+    end
 end
 
 local function cardTexts(card, title, desc, rightReserve)
@@ -516,7 +700,7 @@ sectionHeader(pageInfo, "OBJETIVO")
 textCard(pageInfo, "O <b>Mars Hub</b> foi feito para ajudar você a <b>pegar frutas</b> mais rápido. Ele detecta as frutas que aparecem no servidor, mostra onde elas estão, avisa você na hora e ajuda a chegar até elas, ou a trocar de servidor quando não há nenhuma.")
 
 sectionHeader(pageInfo, "RECURSOS")
-textCard(pageInfo, "• <b>Fruit ESP:</b> mostra o nome e a distância das frutas pelo mapa\n• <b>Alertas:</b> notificação quando uma fruta aparece\n• <b>Auto Find Fruit:</b> voa até as frutas, pega, guarda e troca de servidor\n• <b>TP:</b> em breve\n• <b>Job ID:</b> entra em um servidor específico\n• <b>Webhook:</b> envia as frutas encontradas para o seu Discord\n• <b>Temas:</b> personalize a aparência do hub")
+textCard(pageInfo, "• <b>Fruit ESP:</b> mostra o nome e a distância das frutas pelo mapa\n• <b>Alertas:</b> notificação quando uma fruta aparece\n• <b>Auto Find Fruit:</b> voa até as frutas, pega, guarda e troca de servidor\n• <b>TP:</b> em breve\n• <b>Job ID:</b> entra em um servidor específico\n• <b>Stock:</b> estoque normal e da miragem\n• <b>Webhook:</b> envia as frutas encontradas para o seu Discord\n• <b>Temas:</b> personalize a aparência do hub")
 
 sectionHeader(pageInfo, "AVISO")
 textCard(pageInfo, "Use por sua conta e risco. Scripts em jogos podem resultar em punições da conta.\n\nFeito por <b>Dax</b>.")
@@ -835,65 +1019,29 @@ end
 -- ==========================================
 -- DYNAMIC ISLAND
 -- ==========================================
-local ISLAND_W, ISLAND_H = 270, 52
--- container transparente: o brilho (glow) fica fora da pílula, por isso não corta (clip) os filhos
+local ISLAND_W, ISLAND_H = 190, 34
 local island = make("Frame", {
-    Name = "DynamicIsland", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14),
-    Size = UDim2.fromOffset(ISLAND_H, ISLAND_H), BackgroundTransparency = 1, BorderSizePixel = 0,
-    Visible = false, ZIndex = 20
+    Name = "DynamicIsland", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+    Size = UDim2.fromOffset(ISLAND_H, ISLAND_H), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.03,
+    BorderSizePixel = 0, Visible = false, ClipsDescendants = true, ZIndex = 20
 }, gui)
+corner(island, ISLAND_H / 2)
+local islandStroke = make("UIStroke", {Transparency = 0.4, Thickness = 1.5}, island)
+bind(islandStroke, "Color", "ACCENT")
 
-do -- brilho em camadas (de fora pra dentro)
-    local function glow(offset, transparency, z)
-        local f = make("Frame", {Position = UDim2.fromOffset(-offset, -offset), Size = UDim2.new(1, offset * 2, 1, offset * 2), BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = z}, island)
-        bind(f, "BackgroundColor3", "ACCENT")
-        corner(f, ISLAND_H / 2 + offset)
-    end
-    glow(10, 0.94, 1)
-    glow(6, 0.88, 2)
-    glow(3, 0.76, 3)
-end
-
-local islandBg = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.04, BorderSizePixel = 0, ZIndex = 4}, island)
-bind(islandBg, "BackgroundColor3", "GLASS_BG")
-corner(islandBg, ISLAND_H / 2)
-bind(make("UIStroke", {Transparency = 0.05, Thickness = 1.5}, islandBg), "Color", "ACCENT")
-
--- degradê: some à esquerda e vai tingindo com a cor do tema para a direita
-local islandTint = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 5}, island)
-bind(islandTint, "BackgroundColor3", "ACCENT")
-corner(islandTint, ISLAND_H / 2)
-make("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.6)}), Rotation = 15}, islandTint)
-
-local islandContent = make("CanvasGroup", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 6}, island)
+local islandContent = make("CanvasGroup", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 21}, island)
 make("UICorner", {CornerRadius = UDim.new(0, ISLAND_H / 2)}, islandContent)
-local islandAvatar = createMarsIcon(islandContent, 36, {Position = UDim2.fromOffset(8, 8)})
-bind(make("UIStroke", {Thickness = 1.5, Transparency = 0.1}, islandAvatar), "Color", "ACCENT")
-txt(islandContent, {Position = UDim2.fromOffset(52, 7), Size = UDim2.fromOffset(115, 18), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
-local islandText = txt(islandContent, {Position = UDim2.fromOffset(52, 26), Size = UDim2.fromOffset(115, 16), Font = Enum.Font.Gotham, Text = "Click to open", TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd}, "MUTED")
+local islandPlanet = createIcon(islandContent, "planet", 20, {Position = UDim2.fromOffset(10, 7)})
+onTheme(function(instant)
+    islandPlanet.paint(C.ACCENT, (not instant) and TweenInfo.new(0.3) or nil)
+end)
+local islandText = txt(islandContent, {Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -48, 1, 0), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, nil)
+islandText.TextColor3 = WHITE
 
-local ONLINE_GREEN = Color3.fromRGB(70, 215, 130)
-local islandDot = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(178, 14), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = ONLINE_GREEN, BorderSizePixel = 0}, islandContent)
-corner(islandDot, 3)
-local onlineLabel = txt(islandContent, {Position = UDim2.fromOffset(188, 5), Size = UDim2.fromOffset(74, 18), Font = Enum.Font.GothamBold, Text = "ONLINE", TextSize = 10}, nil)
-onlineLabel.TextColor3 = ONLINE_GREEN
-
-do
-    local function badge(text, x, w, accent)
-        local bdg = make("Frame", {Position = UDim2.fromOffset(x, 28), Size = UDim2.fromOffset(w, 18), BackgroundTransparency = accent and 0.5 or 0.35, BorderSizePixel = 0}, islandContent)
-        bind(bdg, "BackgroundColor3", accent and "ACCENT" or "GLASS_BG_2")
-        corner(bdg, 9)
-        if not accent then bind(make("UIStroke", {Transparency = 0.75, Thickness = 1}, bdg), "Color", "BORDER") end
-        txt(bdg, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = text, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center}, accent and "TEXT" or "MUTED")
-    end
-    badge("V16", 172, 44, true)
-    badge("LCtrl", 220, 42, false)
-end
-
-local islandBtn = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 7}, island)
+local islandBtn = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 22}, island)
 
 local function pulseIsland()
-    tw(islandDot, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), {Size = UDim2.fromOffset(11, 11)})
+    tw(islandStroke, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), {Thickness = 3.5, Transparency = 0})
 end
 
 -- ==========================================
@@ -936,7 +1084,7 @@ local function restore()
         mainScale.Scale = 0.3
         main.GroupTransparency = 1
         main.Visible = true
-        tw(blur, TweenInfo.new(0.3), {Size = 10})
+        tw(blur, TweenInfo.new(0.3), {Size = C.Blur or 10})
         tw(main, TI_OUT, {GroupTransparency = 0, Position = restorePos})
         tw(mainScale, TI_OUT, {Scale = 1})
         task.delay(0.45, function() animating = false end)
@@ -1002,6 +1150,7 @@ function AplicarTema(nome)
         if b[1] and b[1].Parent then tw(b[1], info, {[b[2]] = C[b[3]]}) end
     end
     tw(main, info, {BackgroundTransparency = C.Transparencia})
+    if main.Visible then tw(blur, info, {Size = C.Blur or 10}) end
     for _, fn in ipairs(refreshers) do fn(false) end
 end
 
@@ -1085,7 +1234,7 @@ local function updateCount()
     local n = 0
     for _ in pairs(entries) do n = n + 1 end
     countValue.Text = n == 0 and "Nenhuma" or tostring(n)
-    islandText.Text = n == 0 and "Click to open" or (n .. (n == 1 and " fruta" or " frutas") .. " • Click to open")
+    islandText.Text = n == 0 and "Mars Hub" or ("Mars Hub  •  " .. n .. (n == 1 and " fruta" or " frutas"))
 end
 
 local function addListEntry(object)
@@ -1346,6 +1495,107 @@ connect(RunService.Heartbeat, function(dt)
 end)
 
 -- ==========================================
+-- STOCK (estoque normal + miragem) - lido direto do jogo, sem API externa
+-- ==========================================
+do
+    local function fmtPrice(v)
+        if type(v) ~= "number" then return v ~= nil and tostring(v) or "" end
+        local str = tostring(math.floor(v))
+        str = str:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+        return "$" .. str
+    end
+
+    -- "Dragon-Dragon" -> "Dragon", "T-Rex-T-Rex" -> "T-Rex"
+    local function cleanName(name)
+        return string.match(name, "^(.+)%-%1$") or name
+    end
+
+    -- pede ao servidor do jogo a lista de frutas; mirage = true para o estoque da miragem
+    local function fetchStock(mirage)
+        local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+        local commF = remotes and remotes:FindFirstChild("CommF_")
+        if not commF then return nil end
+        local result, done = nil, false
+        task.spawn(function()
+            local ok, res = pcall(function()
+                if mirage then return commF:InvokeServer("GetFruits", true) end
+                return commF:InvokeServer("GetFruits")
+            end)
+            if ok then result = res end
+            done = true
+        end)
+        local t0 = os.clock()
+        while not done and os.clock() - t0 < 6 do task.wait(0.1) end
+        if type(result) ~= "table" then return nil end
+
+        local list = {}
+        for _, f in pairs(result) do
+            if type(f) == "table" and f.Name and (f.OnSale == nil or f.OnSale == true) then
+                table.insert(list, {name = cleanName(tostring(f.Name)), price = f.Price})
+            end
+        end
+        table.sort(list, function(x, y) return (tonumber(x.price) or 0) > (tonumber(y.price) or 0) end)
+        return list
+    end
+
+    pageTitle(pageStock, "Stock")
+    local refreshBtn = accentButton(pageStock, "Atualizar estoque")
+    local stockStatus = txt(pageStock, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = "Toque em atualizar para ver o estoque", TextSize = 11, LayoutOrder = O()}, "MUTED")
+
+    local function listContainer()
+        local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, pageStock)
+        make("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, f)
+        return f
+    end
+    sectionHeader(pageStock, "ESTOQUE NORMAL  •  4h")
+    local normalBox = listContainer()
+    sectionHeader(pageStock, "ESTOQUE MIRAGEM  •  2h")
+    local mirageBox = listContainer()
+
+    local function render(container, list)
+        for _, c in ipairs(container:GetChildren()) do
+            if c:IsA("Frame") then c:Destroy() end
+        end
+        if not list or #list == 0 then
+            local card = newCard(container, 34)
+            txt(card, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Font = Enum.Font.Gotham, Text = "Sem dados", TextSize = 11}, "MUTED")
+            return
+        end
+        for _, f in ipairs(list) do
+            local card = newCard(container, 34)
+            txt(card, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -118, 1, 0), Font = Enum.Font.GothamBold, Text = f.name, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+            txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(100, 34), Font = Enum.Font.GothamBold, Text = fmtPrice(f.price), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
+        end
+    end
+
+    local busy, lastLoad = false, -1e9
+    local function refreshStock()
+        if busy then return end
+        busy = true
+        stockStatus.Text = "Carregando..."
+        task.spawn(function()
+            local normal = fetchStock(false)
+            local mirage = fetchStock(true)
+            if not running then return end
+            if normal == nil and mirage == nil then
+                stockStatus.Text = "Não consegui ler o estoque do jogo."
+            else
+                render(normalBox, normal)
+                render(mirageBox, mirage)
+                lastLoad = os.clock()
+                stockStatus.Text = "Atualizado às " .. os.date("%H:%M:%S")
+            end
+            busy = false
+        end)
+    end
+
+    connect(refreshBtn.MouseButton1Click, refreshStock)
+    connect(pageStock:GetPropertyChangedSignal("Visible"), function()
+        if pageStock.Visible and os.clock() - lastLoad > 60 then refreshStock() end
+    end)
+end
+
+-- ==========================================
 -- INICIAR  (loading -> key -> loading -> hub)
 -- ==========================================
 setTab(1, true)
@@ -1395,7 +1645,7 @@ do
 
     local function revealHub()
         splashOut()
-        tw(blur, TweenInfo.new(0.5), {Size = 10})
+        tw(blur, TweenInfo.new(0.5), {Size = C.Blur or 10})
         main.Visible = true
         Hub.ready = true
         tw(main, TI_OUT, {GroupTransparency = 0})
