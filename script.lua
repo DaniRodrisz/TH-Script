@@ -1,5 +1,4 @@
--- Mars Hub (V16 - by Dax)
--- Interface estilo Moon Hub, animações suaves e Dynamic Island sem bugs
+-- Mars Hub (V2 - by Dax)
 
 local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
@@ -14,51 +13,57 @@ local HttpService = game:GetService("HttpService")
 local TextService = game:GetService("TextService")
 
 local LocalPlayer = Players.LocalPlayer
-local GUI_NAME = "Mars_Hub_V16"
+local GUI_NAME = "Mars_Hub_V2"
 
 -- ==========================================
 -- TEMAS
 -- ==========================================
 local Temas = {
     Padrao = {
-        ACCENT = Color3.fromRGB(139, 92, 246),
-        GLASS_BG = Color3.fromRGB(16, 14, 26),
-        GLASS_BG_2 = Color3.fromRGB(32, 29, 48),
-        TEXT = Color3.fromRGB(240, 240, 250),
-        MUTED = Color3.fromRGB(135, 131, 160),
+        ACCENT = Color3.fromRGB(220, 224, 232),
+        GLASS_BG = Color3.fromRGB(20, 20, 22),
+        GLASS_BG_2 = Color3.fromRGB(32, 32, 36),
+        TEXT = Color3.fromRGB(242, 243, 246),
+        MUTED = Color3.fromRGB(150, 152, 160),
         BORDER = Color3.fromRGB(255, 255, 255),
-        Transparencia = 0.08
+        Transparencia = 0.04,
+        TabSel = Color3.fromRGB(48, 49, 54),
+        TabSelT = 0.15
     },
     NeonVerde = {
         ACCENT = Color3.fromRGB(0, 255, 120),
-        GLASS_BG = Color3.fromRGB(8, 18, 13),
-        GLASS_BG_2 = Color3.fromRGB(16, 38, 27),
-        TEXT = Color3.fromRGB(200, 255, 220),
-        MUTED = Color3.fromRGB(100, 180, 130),
+        GLASS_BG = Color3.fromRGB(10, 20, 15),
+        GLASS_BG_2 = Color3.fromRGB(18, 36, 27),
+        TEXT = Color3.fromRGB(210, 255, 225),
+        MUTED = Color3.fromRGB(115, 185, 140),
         BORDER = Color3.fromRGB(0, 255, 120),
-        Transparencia = 0.1
+        Transparencia = 0.06,
+        TabSel = Color3.fromRGB(22, 52, 36),
+        TabSelT = 0.2
     },
     Cyberpunk = {
-        ACCENT = Color3.fromRGB(255, 20, 147),
-        GLASS_BG = Color3.fromRGB(18, 8, 24),
-        GLASS_BG_2 = Color3.fromRGB(42, 16, 52),
-        TEXT = Color3.fromRGB(255, 240, 100),
-        MUTED = Color3.fromRGB(180, 100, 200),
+        ACCENT = Color3.fromRGB(255, 45, 155),
+        GLASS_BG = Color3.fromRGB(20, 12, 26),
+        GLASS_BG_2 = Color3.fromRGB(38, 22, 48),
+        TEXT = Color3.fromRGB(255, 242, 130),
+        MUTED = Color3.fromRGB(185, 125, 205),
         BORDER = Color3.fromRGB(0, 255, 255),
-        Transparencia = 0.1
+        Transparencia = 0.06,
+        TabSel = Color3.fromRGB(62, 26, 72),
+        TabSelT = 0.2
     },
-    iOS_Liquid = { -- vidro fosco translúcido, borda com brilho, texto branco
-        ACCENT = Color3.fromRGB(10, 132, 255),
-        GLASS_BG = Color3.fromRGB(26, 32, 34),
-        GLASS_BG_2 = Color3.fromRGB(84, 94, 94),
+    iOS_Liquid = {
+        ACCENT = Color3.fromRGB(225, 232, 245),
+        GLASS_BG = Color3.fromRGB(24, 26, 30),
+        GLASS_BG_2 = Color3.fromRGB(54, 58, 64),
         TEXT = Color3.fromRGB(255, 255, 255),
-        MUTED = Color3.fromRGB(208, 216, 214),
+        MUTED = Color3.fromRGB(190, 196, 205),
         BORDER = Color3.fromRGB(255, 255, 255),
-        Transparencia = 0.5,
+        Transparencia = 0.35,
         Blur = 20,
         Gloss = true,
-        TabSel = Color3.fromRGB(8, 12, 12),
-        TabSelT = 0.4
+        TabSel = Color3.fromRGB(75, 80, 88),
+        TabSelT = 0.35
     }
 }
 
@@ -84,7 +89,6 @@ local Hub = {}
 local webhookUrl = ""
 local webhookEnabled = false
 
--- funções declaradas antes para os callbacks da UI
 local scanAll, startAutoFind, stopAutoFind, clearESP, tpToFruit, tpNearest, enqueueWebhook
 local statusValue
 local function setStatus(t) if statusValue then statusValue.Text = t end end
@@ -180,7 +184,7 @@ local function txt(parent, props, key)
     return l
 end
 
-local OFF_COLOR = Color3.fromRGB(70, 68, 92)
+local OFF_COLOR = Color3.fromRGB(68, 70, 78)
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 90, 90)
 local QUINT_OUT = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -194,38 +198,36 @@ local flightTarget = make("Part", {
     CanCollide = false, CanTouch = false, Transparency = 1
 }, Workspace)
 
--- Ícone de Marte (desenhado com UI, não precisa de asset)
+-- Ícone de Marte limpo (círculo + gradiente + calota limpa)
 local function createMarsIcon(parent, size, props)
     local p = {Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0}
     for k, v in pairs(props or {}) do p[k] = v end
-    local icon = make("CanvasGroup", p, parent)
-    make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, icon)
+    local icon = make("Frame", p, parent)
+    corner(icon, size / 2)
     local base = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0}, icon)
-    make("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(244, 150, 98), Color3.fromRGB(120, 42, 28)), Rotation = 45}, base)
-    local function crater(x, y, sz, tr)
-        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(sz, sz), BackgroundColor3 = Color3.fromRGB(122, 44, 30), BackgroundTransparency = tr, BorderSizePixel = 0}, icon)
-        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
-    end
-    crater(0.30, 0.34, 0.22, 0.4)
-    crater(0.64, 0.58, 0.28, 0.45)
-    crater(0.32, 0.74, 0.14, 0.4)
-    crater(0.74, 0.26, 0.10, 0.45)
-    local cap = make("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.38, 0.12), BackgroundColor3 = Color3.fromRGB(252, 244, 238), BackgroundTransparency = 0.1, BorderSizePixel = 0}, icon)
-    make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, cap)
+    corner(base, size / 2)
+    make("UIGradient", {
+        Color = ColorSequence.new(Color3.fromRGB(246, 152, 98), Color3.fromRGB(132, 46, 30)),
+        Rotation = 45
+    }, base)
+    local cap = make("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.08),
+        Size = UDim2.fromScale(0.34, 0.11), BackgroundColor3 = Color3.fromRGB(252, 245, 240),
+        BackgroundTransparency = 0.12, BorderSizePixel = 0
+    }, icon)
+    corner(cap, size)
     return icon
 end
 
 -- ==========================================
--- JANELA PRINCIPAL
+-- JANELA PRINCIPAL (ESTILO TOP-BAR + 2 COLUNAS)
 -- ==========================================
 local gui = make("ScreenGui", {Name = GUI_NAME, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, IgnoreGuiInset = true}, parentGui)
 
--- ==========================================
--- SPLASH (TELA DE CARREGAMENTO)
--- ==========================================
+-- Splash
 local Splash = {}
-Splash.frame = make("Frame", {Name = "Splash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 7, 14), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Active = true}, gui)
-Splash.icon = createMarsIcon(Splash.frame, 56, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -80), ZIndex = 101, GroupTransparency = 1})
+Splash.frame = make("Frame", {Name = "Splash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 10, 12), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Active = true}, gui)
+Splash.icon = createMarsIcon(Splash.frame, 56, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -80), ZIndex = 101})
 Splash.title = make("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -14), Size = UDim2.fromOffset(300, 50), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "Mars Hub", TextColor3 = WHITE, TextSize = 36, TextTransparency = 1, ZIndex = 101}, Splash.frame)
 Splash.track = make("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 22), Size = UDim2.fromOffset(180, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 101}, Splash.frame)
 corner(Splash.track, 1)
@@ -233,19 +235,18 @@ Splash.fill = make("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.
 corner(Splash.fill, 1)
 Splash.status = make("TextLabel", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(300, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, Text = "", TextColor3 = WHITE, TextSize = 10, TextTransparency = 1, ZIndex = 101}, Splash.frame)
 
-local WIN_W, WIN_H = 520, 320
+local WIN_W, WIN_H = 680, 380
 local main = make("CanvasGroup", {
     Name = "MainWindow", AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(WIN_W, WIN_H),
     BackgroundTransparency = C.Transparencia, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 5, Visible = false
 }, gui)
 bind(main, "BackgroundColor3", "GLASS_BG")
-corner(main, 14)
-local mainStroke = make("UIStroke", {Transparency = 0.85, Thickness = 1}, main)
+corner(main, 16)
+local mainStroke = make("UIStroke", {Transparency = 0.86, Thickness = 1}, main)
 bind(mainStroke, "Color", "BORDER")
 local mainScale = make("UIScale", {Scale = 0.88}, main)
 
--- Liquid Glass: reflexo suave no topo + borda que brilha nos cantos
 local mainSheen = make("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 1, Visible = false}, main)
 make("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0.84), NumberSequenceKeypoint.new(0.22, 0.94),
@@ -259,220 +260,224 @@ onTheme(function()
     local gloss = C.Gloss == true
     mainSheen.Visible = gloss
     rimGradient.Enabled = gloss
-    tw(mainStroke, TweenInfo.new(0.4), {Thickness = gloss and 1.5 or 1, Transparency = gloss and 0.2 or 0.85})
-end)
-
--- Topbar
-local topbar = make("Frame", {Name = "Topbar", Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, main)
-createMarsIcon(topbar, 34, {Position = UDim2.fromOffset(15, 11)})
-txt(topbar, {Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(120, 18), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
-txt(topbar, {Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(120, 14), Font = Enum.Font.GothamSemibold, Text = "[Fruit Notifier]", TextSize = 10}, "MUTED")
-
-local searchFrame = make("Frame", {Position = UDim2.new(0, 190, 0.5, -14), Size = UDim2.fromOffset(200, 28), BackgroundTransparency = 0.4, BorderSizePixel = 0}, topbar)
-bind(searchFrame, "BackgroundColor3", "GLASS_BG_2")
-corner(searchFrame, 14)
-bind(make("UIStroke", {Transparency = 0.9, Thickness = 1}, searchFrame), "Color", "BORDER")
-txt(searchFrame, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(16, 28), Font = Enum.Font.Gotham, Text = "🔍", TextSize = 11}, "MUTED")
-local searchBox = make("TextBox", {Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -38, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Search...", Text = "", TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, searchFrame)
-bind(searchBox, "TextColor3", "TEXT")
-bind(searchBox, "PlaceholderColor3", "MUTED")
-
-local minimizeButton = make("TextButton", {Position = UDim2.new(1, -62, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "—", TextSize = 14, AutoButtonColor = false}, topbar)
-bind(minimizeButton, "TextColor3", "MUTED")
-local closeButton = make("TextButton", {Position = UDim2.new(1, -34, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextSize = 20, AutoButtonColor = false}, topbar)
-bind(closeButton, "TextColor3", "MUTED")
-
-for _, b in ipairs({minimizeButton, closeButton}) do
-    connect(b.MouseEnter, function() tw(b, TweenInfo.new(0.15), {TextColor3 = (b == closeButton) and RED or C.TEXT}) end)
-    connect(b.MouseLeave, function() tw(b, TweenInfo.new(0.15), {TextColor3 = C.MUTED}) end)
-end
-
-local topLine = make("Frame", {Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, main)
-bind(topLine, "BackgroundColor3", "BORDER")
-local sideLine = make("Frame", {Position = UDim2.fromOffset(140, 57), Size = UDim2.new(0, 1, 1, -57), BackgroundTransparency = 0.94, BorderSizePixel = 0}, main)
-bind(sideLine, "BackgroundColor3", "BORDER")
-
--- Sidebar
-local sidebar = make("Frame", {Name = "Sidebar", Position = UDim2.fromOffset(0, 57), Size = UDim2.new(0, 140, 1, -57), BackgroundTransparency = 1}, main)
-local nav = make("ScrollingFrame", {Size = UDim2.new(1, 0, 1, -58), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, sidebar)
-make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
-make("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6)}, nav)
-
-local function navLabel(text)
-    txt(nav, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold, Text = text, TextSize = 9, LayoutOrder = O()}, "ACCENT")
-end
-
--- Perfil
-local profile = make("Frame", {Position = UDim2.new(0, 8, 1, -52), Size = UDim2.new(1, -16, 0, 44), BackgroundTransparency = 0.4, BorderSizePixel = 0}, sidebar)
-bind(profile, "BackgroundColor3", "GLASS_BG_2")
-corner(profile, 10)
-local avatar = make("ImageLabel", {Position = UDim2.fromOffset(7, 7), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 0.5, BorderSizePixel = 0, Image = ""}, profile)
-bind(avatar, "BackgroundColor3", "ACCENT")
-corner(avatar, 15)
-txt(profile, {Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -48, 0, 16), Font = Enum.Font.GothamBold, Text = LocalPlayer.DisplayName, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
-txt(profile, {Position = UDim2.fromOffset(44, 23), Size = UDim2.new(1, -48, 0, 14), Font = Enum.Font.Gotham, Text = "Online", TextSize = 9}, "MUTED")
-task.spawn(function()
-    local ok, img = pcall(function()
-        return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
-    end)
-    if ok and img and avatar.Parent then avatar.Image = img end
+    tw(mainStroke, TweenInfo.new(0.4), {Thickness = gloss and 1.5 or 1, Transparency = gloss and 0.2 or 0.86})
 end)
 
 -- ==========================================
--- PÁGINAS E ABAS
--- ==========================================
-local function createPage()
-    local page = make("ScrollingFrame", {
-        Position = UDim2.fromOffset(141, 57), Size = UDim2.new(1, -141, 1, -57),
-        BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
-        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false
-    }, main)
-    bind(page, "ScrollBarImageColor3", "ACCENT")
-    make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, page)
-    make("UIPadding", {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14)}, page)
-    return page
-end
-
-local pageInfo, pageFruit, pageStock, pageFind, pageHop, pageJob, pageWebhook, pageTheme = createPage(), createPage(), createPage(), createPage(), createPage(), createPage(), createPage(), createPage()
-
--- ==========================================
--- ÍCONES DE LINHA (desenhados com UI, na cor do tema)
+-- ÍCONES GEOMÉTRICOS LIMPOS (SEM TRAÇO TREMIDO)
 -- ==========================================
 local ICONS = {}
-local function arcSegs(cx, cy, r, a0, a1)
-    local segs, prev = {}, nil
-    local n = math.max(2, math.ceil(math.abs(a1 - a0) / 30))
-    for i = 0, n do
-        local a = math.rad(a0 + (a1 - a0) * i / n)
-        local p = {cx + r * math.cos(a), cy + r * math.sin(a)}
-        if prev then table.insert(segs, {prev[1], prev[2], p[1], p[2]}) end
-        prev = p
-    end
-    return segs
-end
-local function poly(points, closed)
-    local segs = {}
-    for i = 1, #points - 1 do
-        table.insert(segs, {points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]})
-    end
-    if closed then
-        table.insert(segs, {points[#points][1], points[#points][2], points[1][1], points[1][2]})
-    end
-    return segs
-end
-local function merge(...)
-    local out = {}
-    for _, t in ipairs({...}) do
-        for _, sg in ipairs(t) do table.insert(out, sg) end
-    end
-    return out
-end
 
-ICONS.dot = {rings = {{12, 12, 6}}}
-ICONS.info = {rings = {{12, 12, 9}}, lines = {{12, 11, 12, 17}}, dots = {{12, 7.6}}}
-ICONS.sword = {lines = {{19, 5, 9, 15}, {6, 12, 12, 18}, {9, 15, 5, 19}}, dots = {{4, 20}}}
-ICONS.crown = {lines = merge(poly({{4, 18}, {20, 18}}), poly({{4, 18}, {4, 8}, {8.5, 13}, {12, 6}, {15.5, 13}, {20, 8}, {20, 18}}))}
-ICONS.vortex = {rings = {{12, 12, 9}, {12, 12, 4.5}}, dots = {{12, 12}}}
-ICONS.flame = {lines = poly({{12, 3}, {18, 11}, {18, 16}, {15, 20}, {9, 20}, {6, 16}, {6, 11}}, true)}
-ICONS.moon = {lines = merge(arcSegs(12, 12, 9, 45, 315), arcSegs(19, 12, 6.39, 95.7, 264.3))}
-ICONS.user = {rings = {{12, 8, 4}}, lines = arcSegs(12, 21, 8, 180, 360)}
-ICONS.flag = {lines = merge(poly({{6, 3}, {6, 21}}), poly({{6, 4}, {18, 4}, {14, 8}, {18, 12}, {6, 12}}))}
-ICONS.nav = {lines = poly({{3, 11}, {22, 2}, {13, 21}, {11, 13}}, true)}
-ICONS.sliders = {lines = {{4, 7, 20, 7}, {4, 17, 20, 17}}, rings = {{9, 7, 2.4}, {15, 17, 2.4}}}
-ICONS.palette = {rings = {{12, 12, 9}}, dots = {{8, 10}, {12, 7.5}, {16, 10}, {9.5, 15}}}
-ICONS.apple = {rings = {{12, 14, 7.5}}, lines = {{12, 6.5, 12, 3.5}, {12, 5, 16, 3}}}
-ICONS.server = {rects = {{3, 3, 18, 7, 2.5}, {3, 14, 18, 7, 2.5}}, dots = {{7, 6.5}, {7, 17.5}}}
-ICONS.sparkles = {lines = poly({{12, 2}, {14.5, 9.5}, {22, 12}, {14.5, 14.5}, {12, 22}, {9.5, 14.5}, {2, 12}, {9.5, 9.5}}, true)}
-ICONS.scroll = {rects = {{5, 3, 14, 18, 2}}, lines = {{9, 8, 15, 8}, {9, 12, 15, 12}, {9, 16, 13, 16}}}
-ICONS.skull = {rings = {{12, 10, 7}}, dots = {{9.5, 10}, {14.5, 10}}, lines = poly({{9, 16.5}, {9, 21}, {15, 21}, {15, 16.5}})}
-ICONS.gift = {rects = {{4, 10, 16, 10, 1.5}, {3, 6, 18, 4, 1.5}}, lines = {{12, 6, 12, 20}}}
-ICONS.ghost = {lines = merge(poly({{6, 20}, {6, 10}}), arcSegs(12, 10, 6, 180, 360), poly({{18, 10}, {18, 20}, {15, 17}, {12, 20}, {9, 17}, {6, 20}})), dots = {{9.5, 10}, {14.5, 10}}}
-ICONS.radiation = {rings = {{12, 12, 9}, {12, 12, 2}}, lines = {{12, 3.5, 12, 8}, {4.6, 16.2, 8.5, 14}, {19.4, 16.2, 15.5, 14}}}
-ICONS.bat = {lines = poly({{12, 8}, {6, 5}, {2, 10}, {5, 12}, {8, 13}, {12, 19}, {16, 13}, {19, 12}, {22, 10}, {18, 5}}, true)}
-ICONS.box = {rects = {{3, 4, 18, 4, 1}, {4, 8, 16, 12, 1.5}}, lines = {{10, 12, 14, 12}}}
-ICONS.gear = {rings = {{12, 12, 6}, {12, 12, 2.4}}, lines = {{12, 2.5, 12, 5}, {12, 19, 12, 21.5}, {2.5, 12, 5, 12}, {19, 12, 21.5, 12}, {5.3, 5.3, 7.1, 7.1}, {16.9, 16.9, 18.7, 18.7}, {5.3, 18.7, 7.1, 16.9}, {16.9, 7.1, 18.7, 5.3}}}
-ICONS.cluster = {rings = {{9, 12, 3}, {15, 12, 3}, {12, 17, 3}, {12, 7, 3}}, lines = {{12, 4, 15, 2}}}
-ICONS.bot = {rects = {{5, 8, 14, 11, 3}}, dots = {{9.5, 13}, {14.5, 13}}, lines = {{12, 8, 12, 4}, {9, 17, 15, 17}}}
-ICONS.door = {rects = {{6, 3, 12, 18, 2}}, dots = {{15, 12}}}
-ICONS.fog = {lines = {{4, 8, 18, 8}, {6, 12, 20, 12}, {4, 16, 15, 16}}}
-ICONS.bulb = {rings = {{12, 10, 6}}, lines = {{9.5, 18, 14.5, 18}, {10.5, 21, 13.5, 21}}}
-ICONS.shield = {lines = poly({{12, 3}, {19, 6}, {19, 12}, {12, 21}, {5, 12}, {5, 6}}, true)}
-ICONS.zzz = {lines = poly({{6, 6}, {14, 6}, {6, 14}, {14, 14}})}
-ICONS.chart = {lines = {{7, 20, 7, 12}, {12, 20, 12, 6}, {17, 20, 17, 14}}}
-ICONS.waves = {lines = poly({{2, 14}, {6, 10}, {10, 14}, {14, 10}, {18, 14}, {22, 10}})}
-ICONS.tag = {lines = poly({{3, 12}, {12, 3}, {21, 3}, {21, 12}, {12, 21}}, true), dots = {{16.5, 7.5}}}
-ICONS.timer = {rings = {{12, 13, 8}}, lines = {{12, 13, 12, 8}, {12, 13, 15, 15}, {10, 3, 14, 3}}}
-ICONS.search = {rings = {{10, 10, 6}}, lines = {{14.5, 14.5, 21, 21}}}
-ICONS.bolt = {lines = poly({{13, 2}, {5, 13}, {12, 13}, {11, 22}, {19, 10}, {12, 10}}, true)}
-ICONS.volcano = {lines = merge(poly({{3, 20}, {9, 9}, {15, 9}, {21, 20}}), poly({{9, 9}, {8, 5}}), poly({{15, 9}, {16, 5}}))}
-ICONS.boat = {lines = merge(poly({{12, 3}, {12, 17}}), poly({{12, 5}, {19, 15}, {12, 15}}), poly({{4, 18}, {20, 18}, {17, 21}, {7, 21}}, true))}
-ICONS.coin = {rings = {{12, 12, 9}, {12, 12, 5.5}}}
-ICONS.pin = {lines = merge(arcSegs(12, 9, 7, 180, 360), poly({{19, 9}, {12, 22}, {5, 9}})), rings = {{12, 9, 2.5}}}
-ICONS.eye = {lines = poly({{2, 12}, {7, 7}, {17, 7}, {22, 12}, {17, 17}, {7, 17}}, true), rings = {{12, 12, 3}}}
-ICONS.refresh = {lines = merge(arcSegs(12, 12, 8, 20, 300), poly({{16, 4}, {20, 4}, {20, 8}}))}
-ICONS.idcard = {rects = {{3, 5, 18, 14, 2.5}}, rings = {{9, 11, 2.2}}, lines = {{14, 10, 18, 10}, {14, 14, 18, 14}, {6, 16.5, 12, 16.5}}}
-ICONS.send = {lines = poly({{3, 3}, {21, 12}, {3, 21}, {7, 12}}, true)}
-ICONS.signal = {rings = {{12, 12, 2}}, lines = merge(arcSegs(12, 12, 6, -45, 45), arcSegs(12, 12, 6, 135, 225), arcSegs(12, 12, 10, -45, 45), arcSegs(12, 12, 10, 135, 225))}
-local function ellipseSegs(cx, cy, rx, ry, rot)
-    local segs, prev = {}, nil
-    local cr, sr = math.cos(math.rad(rot)), math.sin(math.rad(rot))
-    for i = 0, 24 do
-        local a = math.rad(i * 15)
-        local x, y = rx * math.cos(a), ry * math.sin(a)
-        local p = {cx + x * cr - y * sr, cy + x * sr + y * cr}
-        if prev then table.insert(segs, {prev[1], prev[2], p[1], p[2]}) end
-        prev = p
-    end
-    return segs
-end
-ICONS.planet = {rings = {{12, 12, 5}}, lines = ellipseSegs(12, 12, 10.5, 3.6, -25)}
-ICONS.magnet = {lines = merge(poly({{6, 3}, {6, 11}}), arcSegs(12, 11, 6, 180, 0), poly({{18, 11}, {18, 3}}), poly({{3, 3}, {9, 3}}), poly({{15, 3}, {21, 3}}))}
-ICONS.bell = {lines = merge(arcSegs(12, 10, 6, 180, 360), poly({{6, 10}, {6, 15}, {4, 17}, {20, 17}, {18, 15}, {18, 10}})), dots = {{12, 20.5}}}
-
-local GLYPHS = {
-    ["ℹ"] = "info", ["⚔"] = "sword", ["👑"] = "crown", ["🌀"] = "vortex", ["🐉"] = "flame", ["🐲"] = "flame",
-    ["🔥"] = "flame", ["💧"] = "flame", ["🦖"] = "flame", ["🌙"] = "moon", ["🌕"] = "moon", ["🧬"] = "user",
-    ["👤"] = "user", ["🏁"] = "flag", ["🧭"] = "nav", ["🛠"] = "sliders", ["🎨"] = "palette", ["🍎"] = "apple",
-    ["🆔"] = "idcard", ["📨"] = "send", ["🔁"] = "refresh", ["📦"] = "box", ["🏷"] = "tag", ["🌊"] = "waves",
-    ["📜"] = "scroll", ["💀"] = "skull", ["☠"] = "skull", ["👹"] = "skull", ["🎁"] = "gift", ["👻"] = "ghost",
-    ["☢"] = "radiation", ["🦇"] = "bat", ["⚙"] = "gear", ["🍇"] = "cluster", ["🤖"] = "bot", ["🚪"] = "door",
-    ["🌫"] = "fog", ["💡"] = "bulb", ["🛡"] = "shield", ["😴"] = "zzz", ["📊"] = "chart", ["⏱"] = "timer",
-    ["🔎"] = "search", ["⚡"] = "bolt", ["🌋"] = "volcano", ["⛵"] = "boat", ["✨"] = "sparkles", ["💰"] = "coin",
-    ["📍"] = "pin", ["👁"] = "eye", ["📡"] = "signal", ["🔔"] = "bell",
-    ["🪐"] = "planet", ["🧲"] = "magnet", ["🚢"] = "boat", ["🏝"] = "pin", ["🐋"] = "waves", ["🔍"] = "search",
+ICONS.dot = {
+    rings = {{12, 12, 5.5}},
+    dots = {{12, 12, 3.2}}
 }
 
--- desenha o ícone com linhas finas; retorna {frame, paint(cor, tweenInfo?)}
+ICONS.info = {
+    rings = {{12, 12, 8.5}},
+    bars = {{12, 14.5, 2.2, 5.5, 1.1}},
+    dots = {{12, 7.6, 2.6}}
+}
+
+ICONS.user = {
+    rings = {{12, 8.2, 3.6}},
+    bars = {{12, 16.5, 11, 5.2, 2.5}}
+}
+
+ICONS.nav = {
+    tris = {
+        {12, 3.5, 20, 20.5, 12, 16},
+        {12, 3.5, 12, 16, 4, 20.5}
+    }
+}
+
+ICONS.apple = {
+    rings = {{12, 13.5, 6.8}},
+    bars = {
+        {12, 5.2, 2.2, 3.5, 1.1},
+        {13.8, 4.4, 4.2, 2.0, 1.0}
+    }
+}
+
+ICONS.box = {
+    bars = {
+        {12, 6.2, 17, 3.4, 1.2},
+        {12, 14.2, 14.6, 8.6, 1.6},
+        {12, 13.5, 5.2, 2.0, 1.0}
+    }
+}
+
+ICONS.tag = {
+    bars = {
+        {12.5, 12.5, 11.5, 11.5, 2.2},
+        {15.5, 8.5, 2.4, 2.4, 1.2}
+    },
+    rings = {{12.5, 12.5, 6.8}},
+    dots = {{15.5, 8.5, 2.4}}
+}
+
+ICONS.timer = {
+    rings = {{12, 12.8, 7.5}},
+    bars = {
+        {12, 4.2, 5.4, 2.0, 1.0},
+        {12, 10.2, 2.0, 4.5, 1.0},
+        {14.2, 14.2, 3.6, 2.0, 1.0}
+    }
+}
+
+ICONS.search = {
+    rings = {{10.5, 10.5, 5.8}},
+    segs = {{14.8, 14.8, 19.5, 19.5, 2.4}}
+}
+
+ICONS.bolt = {
+    tris = {
+        {13.5, 3, 6.5, 13, 12, 13},
+        {12, 11, 17.5, 11, 10.5, 21}
+    }
+}
+
+ICONS.pin = {
+    rings = {{12, 9.5, 5.8}},
+    tris = {{7.2, 12.2, 16.8, 12.2, 12, 20.5}},
+    dots = {{12, 9.5, 2.6}}
+}
+
+ICONS.eye = {
+    rings = {{12, 12, 6.8}},
+    dots = {{12, 12, 3.8}}
+}
+
+ICONS.refresh = {
+    rings = {{12, 12, 7.2}},
+    tris = {{16.8, 4.5, 20.5, 8.2, 15.2, 9.2}}
+}
+
+ICONS.idcard = {
+    bars = {
+        {12, 12, 17.5, 12.5, 2.4},
+        {15.2, 9.8, 4.5, 2.0, 1.0},
+        {15.2, 13.8, 4.5, 2.0, 1.0}
+    },
+    dots = {{8.6, 11.2, 2.6}},
+    rings = {{8.6, 14.8, 2.4}}
+}
+
+ICONS.send = {
+    tris = {{4.5, 5.5, 20, 12, 4.5, 18.5}}
+}
+
+ICONS.signal = {
+    dots = {{12, 12, 3.2}},
+    rings = {{12, 12, 6.2}, {12, 12, 9.2}}
+}
+
+ICONS.bell = {
+    rings = {{12, 11, 5.8}},
+    bars = {{12, 16.8, 13.5, 2.4, 1.2}},
+    dots = {{12, 19.8, 2.6}}
+}
+
+ICONS.chart = {
+    bars = {
+        {7.5, 15.5, 3.2, 7.5, 1.2},
+        {12, 12.5, 3.2, 13.5, 1.2},
+        {16.5, 14.5, 3.2, 9.5, 1.2}
+    }
+}
+
+ICONS.planet = {
+    rings = {{12, 12, 5.2}},
+    bars = {{12, 12, 18.5, 3.2, 1.6}}
+}
+
+local GLYPHS = {
+    ["ℹ"] = "info", ["👤"] = "user", ["🧭"] = "nav", ["🍎"] = "apple",
+    ["🆔"] = "idcard", ["📨"] = "send", ["🔁"] = "refresh", ["📦"] = "box", ["🏷"] = "tag",
+    ["📊"] = "chart", ["⏱"] = "timer", ["🔎"] = "search", ["⚡"] = "bolt", ["📍"] = "pin",
+    ["👁"] = "eye", ["📡"] = "signal", ["🔔"] = "bell", ["🪐"] = "planet", ["🔍"] = "search",
+}
+
 local function createIcon(parent, name, size, props)
     local def = ICONS[name] or ICONS.dot
     local holder = make("Frame", {Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0}, parent)
     for k, v in pairs(props or {}) do holder[k] = v end
     local s = size / 24
-    local th = math.max(1.5, size / 13)
+    local strokeTh = math.max(1.4, size / 13.5)
     local parts = {}
-    for _, l in ipairs(def.lines or {}) do
-        local dx, dy = (l[3] - l[1]) * s, (l[4] - l[2]) * s
-        local len = math.sqrt(dx * dx + dy * dy)
-        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((l[1] + l[3]) / 2 * s, (l[2] + l[4]) / 2 * s), Size = UDim2.fromOffset(len + th * 0.5, th), Rotation = math.deg(math.atan2(dy, dx)), BorderSizePixel = 0}, holder)
-        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
-        table.insert(parts, {inst = f, fill = true})
+
+    local function addPart(inst, isFill)
+        table.insert(parts, {inst = inst, fill = isFill})
     end
+
     for _, r in ipairs(def.rings or {}) do
-        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(r[1] * s, r[2] * s), Size = UDim2.fromOffset(r[3] * 2 * s, r[3] * 2 * s), BackgroundTransparency = 1, BorderSizePixel = 0}, holder)
-        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
-        table.insert(parts, {inst = make("UIStroke", {Thickness = th}, f), fill = false})
+        local rad = r[3] * s
+        local f = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(r[1] * s, r[2] * s),
+            Size = UDim2.fromOffset(rad * 2, rad * 2),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0
+        }, holder)
+        corner(f, rad)
+        addPart(make("UIStroke", {Thickness = strokeTh}, f), false)
     end
-    for _, r in ipairs(def.rects or {}) do
-        local f = make("Frame", {Position = UDim2.fromOffset(r[1] * s, r[2] * s), Size = UDim2.fromOffset(r[3] * s, r[4] * s), BackgroundTransparency = 1, BorderSizePixel = 0}, holder)
-        make("UICorner", {CornerRadius = UDim.new(0, (r[5] or 1) * s)}, f)
-        table.insert(parts, {inst = make("UIStroke", {Thickness = th}, f), fill = false})
+
+    for _, b in ipairs(def.bars or {}) do
+        local f = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(b[1] * s, b[2] * s),
+            Size = UDim2.fromOffset(math.max(2, b[3] * s), math.max(2, b[4] * s)),
+            BorderSizePixel = 0
+        }, holder)
+        corner(f, (b[5] or 1) * s)
+        addPart(f, true)
     end
+
+    for _, sg in ipairs(def.segs or {}) do
+        local dx, dy = (sg[3] - sg[1]) * s, (sg[4] - sg[2]) * s
+        local len = math.sqrt(dx * dx + dy * dy)
+        local th = math.max(1.6, (sg[5] or 2.2) * s)
+        local f = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset((sg[1] + sg[3]) * 0.5 * s, (sg[2] + sg[4]) * 0.5 * s),
+            Size = UDim2.fromOffset(len + th * 0.4, th),
+            Rotation = math.deg(math.atan2(dy, dx)),
+            BorderSizePixel = 0
+        }, holder)
+        corner(f, th * 0.5)
+        addPart(f, true)
+    end
+
     for _, d in ipairs(def.dots or {}) do
-        local dia = math.max(2.5, 2.8 * s)
-        local f = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(d[1] * s, d[2] * s), Size = UDim2.fromOffset(dia, dia), BorderSizePixel = 0}, holder)
-        make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, f)
-        table.insert(parts, {inst = f, fill = true})
+        local dia = math.max(2.4, (d[3] or 2.8) * s)
+        local f = make("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(d[1] * s, d[2] * s),
+            Size = UDim2.fromOffset(dia, dia),
+            BorderSizePixel = 0
+        }, holder)
+        corner(f, dia * 0.5)
+        addPart(f, true)
     end
+
+    for _, tr in ipairs(def.tris or {}) do
+        local ax, ay = tr[1] * s, tr[2] * s
+        local bx, by = tr[3] * s, tr[4] * s
+        local cx, cy = tr[5] * s, tr[6] * s
+        local minX = math.min(ax, bx, cx)
+        local minY = math.min(ay, by, cy)
+        local w = math.max(3, math.max(ax, bx, cx) - minX)
+        local h = math.max(3, math.max(ay, by, cy) - minY)
+        local f = make("Frame", {
+            Position = UDim2.fromOffset(minX, minY),
+            Size = UDim2.fromOffset(w, h),
+            BorderSizePixel = 0
+        }, holder)
+        corner(f, math.min(w, h) * 0.35)
+        addPart(f, true)
+    end
+
     local function paint(color, info)
         for _, p in ipairs(parts) do
             local prop = p.fill and "BackgroundColor3" or "Color"
@@ -483,14 +488,103 @@ local function createIcon(parent, name, size, props)
     return {frame = holder, paint = paint}
 end
 
+-- ==========================================
+-- TOPBAR SUPERIOR (LOGO + SUBTÍTULO + BUSCA + CONTROLES)
+-- ==========================================
+local TOP_H = 50
+local TAB_BAR_H = 38
+local BODY_TOP = TOP_H + TAB_BAR_H
+
+local topbar = make("Frame", {Name = "Topbar", Size = UDim2.new(1, 0, 0, TOP_H), BackgroundTransparency = 1}, main)
+createMarsIcon(topbar, 30, {Position = UDim2.fromOffset(14, 10)})
+txt(topbar, {Position = UDim2.fromOffset(50, 8), Size = UDim2.fromOffset(110, 16), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
+local verBadge = make("Frame", {Position = UDim2.fromOffset(116, 10), Size = UDim2.fromOffset(26, 14), BackgroundTransparency = 0.2, BorderSizePixel = 0}, topbar)
+bind(verBadge, "BackgroundColor3", "GLASS_BG_2")
+corner(verBadge, 4)
+txt(verBadge, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = "V2", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center}, "MUTED")
+
+txt(topbar, {Position = UDim2.fromOffset(50, 25), Size = UDim2.fromOffset(150, 14), Font = Enum.Font.Gotham, Text = "[Fruit Notifier]", TextSize = 10}, "MUTED")
+
+local searchFrame = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -74, 0.5, 0), Size = UDim2.fromOffset(175, 26), BackgroundTransparency = 0.25, BorderSizePixel = 0}, topbar)
+bind(searchFrame, "BackgroundColor3", "GLASS_BG_2")
+corner(searchFrame, 7)
+bind(make("UIStroke", {Transparency = 0.88, Thickness = 1}, searchFrame), "Color", "BORDER")
+local searchIc = createIcon(searchFrame, "search", 13, {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0)})
+onTheme(function(instant) searchIc.paint(C.MUTED, (not instant) and TweenInfo.new(0.25) or nil) end)
+local searchBox = make("TextBox", {Position = UDim2.fromOffset(25, 0), Size = UDim2.new(1, -31, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Search...", Text = "", TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, searchFrame)
+bind(searchBox, "TextColor3", "TEXT")
+bind(searchBox, "PlaceholderColor3", "MUTED")
+
+local minimizeButton = make("TextButton", {Position = UDim2.new(1, -56, 0.5, -11), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "—", TextSize = 13, AutoButtonColor = false}, topbar)
+bind(minimizeButton, "TextColor3", "MUTED")
+local closeButton = make("TextButton", {Position = UDim2.new(1, -30, 0.5, -11), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextSize = 18, AutoButtonColor = false}, topbar)
+bind(closeButton, "TextColor3", "MUTED")
+
+for _, b in ipairs({minimizeButton, closeButton}) do
+    connect(b.MouseEnter, function() tw(b, TweenInfo.new(0.15), {TextColor3 = (b == closeButton) and RED or C.TEXT}) end)
+    connect(b.MouseLeave, function() tw(b, TweenInfo.new(0.15), {TextColor3 = C.MUTED}) end)
+end
+
+-- ==========================================
+-- BARRA DE ABAS HORIZONTAL (ESTILO MOON HUB V3)
+-- ==========================================
+local tabBar = make("Frame", {Name = "TabBar", Position = UDim2.fromOffset(0, TOP_H), Size = UDim2.new(1, 0, 0, TAB_BAR_H), BackgroundTransparency = 1}, main)
+local topLine = make("Frame", {Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, tabBar)
+bind(topLine, "BackgroundColor3", "BORDER")
+local bottomTabLine = make("Frame", {Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, tabBar)
+bind(bottomTabLine, "BackgroundColor3", "BORDER")
+
+local nav = make("ScrollingFrame", {
+    Size = UDim2.new(1, 0, 1, -1), BackgroundTransparency = 1, BorderSizePixel = 0,
+    ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X,
+    ScrollingDirection = Enum.ScrollingDirection.X
+}, tabBar)
+make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center}, nav)
+make("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}, nav)
+
+-- ==========================================
+-- PÁGINAS DE DUAS COLUNAS (ESQUERDA + DIREITA)
+-- ==========================================
+local function createPage()
+    local page = make("ScrollingFrame", {
+        Position = UDim2.fromOffset(0, BODY_TOP), Size = UDim2.new(1, 0, 1, -BODY_TOP),
+        BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
+        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false
+    }, main)
+    bind(page, "ScrollBarImageColor3", "ACCENT")
+    make("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14)}, page)
+
+    local cols = make("Frame", {Name = "Columns", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, page)
+    make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder}, cols)
+
+    local left = make("Frame", {Name = "LeftCol", Size = UDim2.new(0.5, -5, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1}, cols)
+    make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, left)
+
+    local right = make("Frame", {Name = "RightCol", Size = UDim2.new(0.5, -5, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2}, cols)
+    make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, right)
+
+    return page, left, right
+end
+
+local pageInfo, infoL, infoR = createPage()
+local pageFruit, fruitL, fruitR = createPage()
+local pageStock, stockL, stockR = createPage()
+local pageFind, findL, findR = createPage()
+local pageHop, hopL, hopR = createPage()
+local pageJob, jobL, jobR = createPage()
+local pageWebhook, hookL, hookR = createPage()
+
+-- ==========================================
+-- ABAS SUPERIORES (PILL TABS)
+-- ==========================================
 local tabs, currentTab = {}, 1
 local function paintTabs(instant)
-    local info = instant and TweenInfo.new(0) or TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    local info = instant and TweenInfo.new(0) or TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
     for i, t in ipairs(tabs) do
         local active = (i == currentTab)
-        tw(t.btn, info, {BackgroundColor3 = C.TabSel or C.ACCENT, BackgroundTransparency = active and (C.TabSelT or 0.85) or 1})
-        tw(t.bar, info, {BackgroundColor3 = C.ACCENT, BackgroundTransparency = active and 0 or 1})
-        t.icon.paint(active and C.ACCENT or C.MUTED, info)
+        tw(t.btn, info, {BackgroundColor3 = C.TabSel or C.GLASS_BG_2, BackgroundTransparency = active and (C.TabSelT or 0.15) or 1})
+        tw(t.stroke, info, {Transparency = active and 0.78 or 1})
+        t.icon.paint(active and C.TEXT or C.MUTED, info)
         tw(t.label, info, {TextColor3 = active and C.TEXT or C.MUTED})
     end
 end
@@ -502,8 +596,8 @@ local function setTab(i, instant)
             if not t.page.Visible then
                 t.page.Visible = true
                 if not instant then
-                    t.page.Position = UDim2.fromOffset(155, 57)
-                    tw(t.page, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2.fromOffset(141, 57)})
+                    t.page.Position = UDim2.fromOffset(0, BODY_TOP + 8)
+                    tw(t.page, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2.fromOffset(0, BODY_TOP)})
                 end
             end
         else
@@ -515,93 +609,71 @@ end
 
 local function createTab(icon, text, page)
     local idx = #tabs + 1
-    local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = O()}, nav)
-    corner(btn, 8)
-    local bar = make("Frame", {Position = UDim2.new(0, 0, 0.5, -8), Size = UDim2.fromOffset(3, 16), BorderSizePixel = 0, BackgroundTransparency = 1}, btn)
-    corner(bar, 2)
-    local ic
-    if GLYPHS[icon] then
-        ic = createIcon(btn, GLYPHS[icon], 18, {Position = UDim2.fromOffset(12, 6)})
-    else
-        local lbl = txt(btn, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(22, 30), Font = Enum.Font.Gotham, Text = icon, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center}, nil)
-        ic = {paint = function(color, tinfo) tw(lbl, tinfo, {TextColor3 = color}) end}
-    end
-    local lb = txt(btn, {Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -40, 1, 0), Font = Enum.Font.GothamSemibold, Text = text, TextSize = 12}, nil)
-    table.insert(tabs, {btn = btn, bar = bar, icon = ic, label = lb, page = page, text = text})
+    local w = math.max(76, TextService:GetTextSize(text, 11, Enum.Font.GothamSemibold, Vector2.new(200, 30)).X + 34)
+    local btn = make("TextButton", {Size = UDim2.fromOffset(w, 26), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = O()}, nav)
+    corner(btn, 7)
+    local st = make("UIStroke", {Transparency = 1, Thickness = 1}, btn)
+    bind(st, "Color", "BORDER")
+
+    local ic = createIcon(btn, GLYPHS[icon] or "dot", 14, {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0)})
+    local lb = txt(btn, {Position = UDim2.fromOffset(25, 0), Size = UDim2.new(1, -29, 1, 0), Font = Enum.Font.GothamSemibold, Text = text, TextSize = 11}, nil)
+    table.insert(tabs, {btn = btn, stroke = st, icon = ic, label = lb, page = page, text = text})
     connect(btn.MouseButton1Click, function() setTab(idx, false) end)
 end
 
-navLabel("GERAL")
 createTab("ℹ", "Info", pageInfo)
-navLabel("FRUIT NOTIFIER")
 createTab("🍎", "Fruits", pageFruit)
 createTab("📦", "Stock", pageStock)
 createTab("🧭", "Hop", pageFind)
 createTab("🔁", "Hop Settings", pageHop)
 createTab("🆔", "Job ID", pageJob)
 createTab("📨", "Webhook", pageWebhook)
-navLabel("HUB")
-createTab("🎨", "Temas", pageTheme)
 onTheme(paintTabs)
 
 -- ==========================================
--- COMPONENTES
+-- COMPONENTES DE CARTÃO (ESTILO MOON HUB V3)
 -- ==========================================
-local function pageTitle(parent, text)
-    txt(parent, {Size = UDim2.new(1, 0, 0, 30), Font = Enum.Font.GothamBold, Text = text, TextSize = 18, LayoutOrder = O()}, "TEXT")
-end
-
 local function sectionHeader(parent, text)
-    local f = make("Frame", {Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = O()}, parent)
-    local bar = make("Frame", {Size = UDim2.fromOffset(3, 12), Position = UDim2.fromOffset(0, 3), BorderSizePixel = 0}, f)
-    bind(bar, "BackgroundColor3", "ACCENT")
-    corner(bar, 2)
-    local w = TextService:GetTextSize(text, 10, Enum.Font.GothamBold, Vector2.new(400, 20)).X
-    txt(f, {Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(w + 4, 18), Font = Enum.Font.GothamBold, Text = text, TextSize = 10}, "TEXT")
-    local line = make("Frame", {Position = UDim2.new(0, w + 22, 0, 9), Size = UDim2.new(1, -(w + 22), 0, 1), BackgroundTransparency = 0.9, BorderSizePixel = 0}, f)
-    bind(line, "BackgroundColor3", "BORDER")
+    local f = make("Frame", {Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = O()}, parent)
+    txt(f, {Position = UDim2.fromOffset(2, 0), Size = UDim2.new(1, -4, 1, 0), Font = Enum.Font.GothamBold, Text = text, TextSize = 11}, "TEXT")
 end
 
 local function newCard(parent, height)
-    local f = make("Frame", {Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 0.35, BorderSizePixel = 0, LayoutOrder = O()}, parent)
+    local f = make("Frame", {Size = UDim2.new(1, 0, 0, height), BackgroundTransparency = 0.28, BorderSizePixel = 0, LayoutOrder = O()}, parent)
     bind(f, "BackgroundColor3", "GLASS_BG_2")
     corner(f, 10)
-    bind(make("UIStroke", {Transparency = 0.9, Thickness = 1}, f), "Color", "BORDER")
+    bind(make("UIStroke", {Transparency = 0.88, Thickness = 1}, f), "Color", "BORDER")
     return f
 end
 
 local function iconBox(card, glyph)
-    local box = make("Frame", {Position = UDim2.new(0, 10, 0.5, -16), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 0.82, BorderSizePixel = 0}, card)
+    local box = make("Frame", {Position = UDim2.new(0, 10, 0.5, -14), Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 0.86, BorderSizePixel = 0}, card)
     bind(box, "BackgroundColor3", "ACCENT")
-    corner(box, 8)
-    if GLYPHS[glyph] then
-        local ic = createIcon(box, GLYPHS[glyph], 18, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5)})
-        onTheme(function(instant)
-            ic.paint(C.ACCENT, (not instant) and TweenInfo.new(0.3) or nil)
-        end)
-    else
-        txt(box, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.Gotham, Text = glyph, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center}, "ACCENT")
-    end
+    corner(box, 7)
+    local ic = createIcon(box, GLYPHS[glyph] or "dot", 16, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5)})
+    onTheme(function(instant)
+        ic.paint(C.ACCENT, (not instant) and TweenInfo.new(0.3) or nil)
+    end)
 end
 
 local function cardTexts(card, title, desc, rightReserve)
-    txt(card, {Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -(52 + rightReserve), 0, 16), Font = Enum.Font.GothamBold, Text = title, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
-    txt(card, {Position = UDim2.fromOffset(52, 27), Size = UDim2.new(1, -(52 + rightReserve), 0, 14), Font = Enum.Font.Gotham, Text = desc, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd}, "MUTED")
+    txt(card, {Position = UDim2.fromOffset(46, 8), Size = UDim2.new(1, -(46 + rightReserve), 0, 15), Font = Enum.Font.GothamBold, Text = title, TextSize = 11.5, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+    txt(card, {Position = UDim2.fromOffset(46, 24), Size = UDim2.new(1, -(46 + rightReserve), 0, 14), Font = Enum.Font.Gotham, Text = desc, TextSize = 9.5, TextTruncate = Enum.TextTruncate.AtEnd}, "MUTED")
 end
 
 local function createToggle(parent, glyph, title, desc, initial, callback)
-    local card = newCard(parent, 50)
+    local card = newCard(parent, 48)
     iconBox(card, glyph)
-    cardTexts(card, title, desc, 64)
-    local bg = make("Frame", {Position = UDim2.new(1, -54, 0.5, -11), Size = UDim2.fromOffset(42, 22), BorderSizePixel = 0}, card)
-    corner(bg, 11)
-    local dot = make("Frame", {Size = UDim2.fromOffset(16, 16), BackgroundColor3 = WHITE, BorderSizePixel = 0}, bg)
-    corner(dot, 8)
+    cardTexts(card, title, desc, 58)
+    local bg = make("Frame", {Position = UDim2.new(1, -48, 0.5, -10), Size = UDim2.fromOffset(38, 20), BorderSizePixel = 0}, card)
+    corner(bg, 10)
+    local dot = make("Frame", {Size = UDim2.fromOffset(14, 14), BackgroundColor3 = WHITE, BorderSizePixel = 0}, bg)
+    corner(dot, 7)
     local state = initial
     local function paint(instant)
-        local info = instant and TweenInfo.new(0) or TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        local info = instant and TweenInfo.new(0) or TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
         tw(bg, info, {BackgroundColor3 = state and C.ACCENT or OFF_COLOR})
-        tw(dot, info, {Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)})
+        tw(dot, info, {Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)})
     end
     onTheme(paint)
     local click = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, card)
@@ -614,29 +686,28 @@ local function createToggle(parent, glyph, title, desc, initial, callback)
 end
 
 local function createInfoCard(parent, glyph, title, desc, value)
-    local card = newCard(parent, 50)
+    local card = newCard(parent, 48)
     iconBox(card, glyph)
-    cardTexts(card, title, desc, 160)
-    return txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(150, 50), Font = Enum.Font.GothamBold, Text = value, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd}, "ACCENT")
+    cardTexts(card, title, desc, 130)
+    return txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(122, 48), Font = Enum.Font.GothamBold, Text = value, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd}, "ACCENT")
 end
 
 local function textCard(parent, text)
     local card = newCard(parent, 0)
     card.AutomaticSize = Enum.AutomaticSize.Y
     card.Size = UDim2.new(1, 0, 0, 0)
-    make("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10)}, card)
-    txt(card, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Font = Enum.Font.Gotham, Text = text, TextSize = 11, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, RichText = true}, "TEXT")
+    make("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9)}, card)
+    txt(card, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Font = Enum.Font.Gotham, Text = text, TextSize = 10.5, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, RichText = true}, "TEXT")
     return card
 end
 
-local function createButtonCard(parent, glyph, title, desc, btnText, callback)
-    local card = newCard(parent, 50)
-    iconBox(card, glyph)
-    cardTexts(card, title, desc, 90)
-    local b = make("TextButton", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(64, 26), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = btnText, TextColor3 = WHITE, TextSize = 11, AutoButtonColor = false}, card)
+local function accentButton(parent, text)
+    local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 0.15, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = text, TextColor3 = Color3.fromRGB(20, 20, 24), TextSize = 11.5, AutoButtonColor = false, LayoutOrder = O()}, parent)
     bind(b, "BackgroundColor3", "ACCENT")
     corner(b, 8)
-    connect(b.MouseButton1Click, function() callback(b) end)
+    connect(b.MouseButton1Down, function() tw(b, TweenInfo.new(0.1), {BackgroundTransparency = 0.35}) end)
+    connect(b.MouseButton1Up, function() tw(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.15}) end)
+    connect(b.MouseLeave, function() tw(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.15}) end)
     return b
 end
 
@@ -677,72 +748,67 @@ function enqueueWebhook(fruitName)
     task.spawn(function()
         while running and #webhookQueue > 0 do
             local name = table.remove(webhookQueue, 1)
-            postWebhook("🍎 Fruta encontrada", "**" .. name .. "**", {
+            postWebhook("Fruta encontrada", "**" .. name .. "**", {
                 {name = "Jogador", value = LocalPlayer.Name, inline = true},
                 {name = "Players", value = #Players:GetPlayers() .. "/" .. Players.MaxPlayers, inline = true},
                 {name = "Job ID", value = "`" .. game.JobId .. "`", inline = false},
             })
-            task.wait(1.5) -- evita rate limit do Discord
+            task.wait(1.5)
         end
         webhookWorking = false
     end)
 end
 
 -- ==========================================
--- PÁGINA: INFO
+-- PÁGINA: INFO (COLUNA ESQUERDA + DIREITA)
 -- ==========================================
-pageTitle(pageInfo, "Info")
-sectionHeader(pageInfo, "CRIADOR")
-createInfoCard(pageInfo, "👤", "Criador", "Desenvolvedor do Mars Hub", "Dax")
-createInfoCard(pageInfo, "🏷", "Versão", "Mars Hub", "V16")
+sectionHeader(infoL, "Criador & Versão")
+createInfoCard(infoL, "👤", "Criador", "Desenvolvedor do Mars Hub", "Dax")
+createInfoCard(infoL, "🏷", "Versão", "Mars Hub", "V2")
+sectionHeader(infoL, "Aviso")
+textCard(infoL, "Use por sua conta e risco. Scripts em jogos podem resultar em punições da conta.\n\nFeito por <b>Dax</b>.")
 
-sectionHeader(pageInfo, "OBJETIVO")
-textCard(pageInfo, "O <b>Mars Hub</b> foi feito para ajudar você a <b>pegar frutas</b> mais rápido. Ele detecta as frutas que aparecem no servidor, mostra onde elas estão, avisa você na hora e ajuda a chegar até elas, ou a trocar de servidor quando não há nenhuma.")
-
-sectionHeader(pageInfo, "RECURSOS")
-textCard(pageInfo, "• <b>Fruit ESP:</b> mostra o nome e a distância das frutas pelo mapa\n• <b>Alertas:</b> notificação quando uma fruta aparece\n• <b>Auto Find Fruit:</b> voa até as frutas, pega, guarda e troca de servidor\n• <b>TP:</b> em breve\n• <b>Job ID:</b> entra em um servidor específico\n• <b>Stock:</b> estoque normal e da miragem\n• <b>Webhook:</b> envia as frutas encontradas para o seu Discord\n• <b>Temas:</b> personalize a aparência do hub")
-
-sectionHeader(pageInfo, "AVISO")
-textCard(pageInfo, "Use por sua conta e risco. Scripts em jogos podem resultar em punições da conta.\n\nFeito por <b>Dax</b>.")
+sectionHeader(infoR, "Objetivo")
+textCard(infoR, "O <b>Mars Hub</b> foi feito para ajudar você a <b>pegar frutas</b> mais rápido. Ele detecta as frutas que aparecem no servidor, mostra onde elas estão, avisa você na hora e ajuda a chegar até elas, ou a trocar de servidor quando não há nenhuma.")
+sectionHeader(infoR, "Recursos")
+textCard(infoR, "• <b>Fruit ESP:</b> nome e distância das frutas\n• <b>Alertas:</b> notificação ao encontrar fruta\n• <b>Auto Find Fruit:</b> voa, pega, guarda e troca de servidor\n• <b>TP:</b> em breve\n• <b>Job ID:</b> entra em servidor específico\n• <b>Stock:</b> estoque normal e miragem\n• <b>Webhook:</b> envia frutas pro Discord")
 
 -- ==========================================
--- PÁGINA: FRUITS
+-- PÁGINA: FRUITS (ESQUERDA: CONTROLES | DIREITA: STATUS & FRUTAS)
 -- ==========================================
-pageTitle(pageFruit, "Fruits")
-sectionHeader(pageFruit, "DETECÇÃO")
-createToggle(pageFruit, "👁", "Fruit ESP", "Mostra o nome da fruta pelo mapa", espEnabled, function(s)
+sectionHeader(fruitL, "Detecção & Teleporte")
+createToggle(fruitL, "👁", "Fruit ESP", "Mostra o nome da fruta pelo mapa", espEnabled, function(s)
     espEnabled = s
     if s then scanAll() else clearESP() end
 end)
-createToggle(pageFruit, "🔔", "Alertas", "Envia notificação ao encontrar fruta", notificationsEnabled, function(s) notificationsEnabled = s end)
+createToggle(fruitL, "🔔", "Alertas", "Envia notificação ao encontrar fruta", notificationsEnabled, function(s) notificationsEnabled = s end)
 
-sectionHeader(pageFruit, "TELEPORTE")
-do -- TP desativado por enquanto
-    local card = newCard(pageFruit, 50)
+do
+    local card = newCard(fruitL, 48)
     iconBox(card, "📍")
-    cardTexts(card, "TP Fruta", "Teleporta até a fruta spawnada", 100)
-    local badge = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(74, 24), BackgroundColor3 = OFF_COLOR, BackgroundTransparency = 0.3, BorderSizePixel = 0}, card)
-    corner(badge, 8)
-    txt(badge, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = "Em breve", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center}, "MUTED")
+    cardTexts(card, "TP Fruta", "Teleporta até a fruta spawnada", 86)
+    local badge = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(68, 22), BackgroundColor3 = OFF_COLOR, BackgroundTransparency = 0.25, BorderSizePixel = 0}, card)
+    corner(badge, 6)
+    txt(badge, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = "Em breve", TextSize = 9.5, TextXAlignment = Enum.TextXAlignment.Center}, "MUTED")
 end
 
-sectionHeader(pageFruit, "CONFIGURAÇÕES")
-do -- velocidade
-    local card = newCard(pageFruit, 50)
+sectionHeader(fruitL, "Configurações")
+do
+    local card = newCard(fruitL, 48)
     iconBox(card, "⚡")
-    cardTexts(card, "Velocidade", "Do Auto Find Fruit", 170)
-    local holder = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(150, 24), BackgroundTransparency = 1}, card)
-    make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center}, holder)
+    cardTexts(card, "Velocidade", "Do Auto Find Fruit", 150)
+    local holder = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(140, 22), BackgroundTransparency = 1}, card)
+    make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center}, holder)
     local btns = {}
     local function paintSpeed(instant)
         local info = instant and TweenInfo.new(0) or TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
         for spd, b in pairs(btns) do
             local sel = (spd == flightSpeed)
-            tw(b, info, {BackgroundColor3 = sel and C.ACCENT or C.GLASS_BG, TextColor3 = sel and WHITE or C.MUTED})
+            tw(b, info, {BackgroundColor3 = sel and C.ACCENT or C.GLASS_BG, TextColor3 = sel and Color3.fromRGB(20, 20, 24) or C.MUTED})
         end
     end
     for i, spd in ipairs({200, 270, 300, 350}) do
-        local b = make("TextButton", {Size = UDim2.fromOffset(34, 24), BackgroundTransparency = 0.2, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = tostring(spd), TextSize = 10, AutoButtonColor = false, LayoutOrder = i}, holder)
+        local b = make("TextButton", {Size = UDim2.fromOffset(32, 22), BackgroundTransparency = 0.15, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = tostring(spd), TextSize = 9.5, AutoButtonColor = false, LayoutOrder = i}, holder)
         corner(b, 6)
         btns[spd] = b
         connect(b.MouseButton1Click, function() flightSpeed = spd; paintSpeed(false); saveSettings() end)
@@ -750,14 +816,14 @@ do -- velocidade
     onTheme(paintSpeed)
 end
 
-do -- alcance
-    local card = newCard(pageFruit, 50)
+do
+    local card = newCard(fruitL, 48)
     iconBox(card, "📡")
-    cardTexts(card, "Alcance", "Distância máxima (studs)", 100)
-    local box = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(80, 26), BackgroundTransparency = 0.2, BorderSizePixel = 0}, card)
+    cardTexts(card, "Alcance", "Distância máxima (studs)", 92)
+    local box = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(76, 24), BackgroundTransparency = 0.2, BorderSizePixel = 0}, card)
     bind(box, "BackgroundColor3", "GLASS_BG")
     corner(box, 6)
-    local rangeBox = make("TextBox", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(detectionRange), TextSize = 11, ClearTextOnFocus = false}, box)
+    local rangeBox = make("TextBox", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = tostring(detectionRange), TextSize = 10.5, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Center}, box)
     bind(rangeBox, "TextColor3", "TEXT")
     connect(rangeBox.FocusLost, function()
         detectionRange = math.clamp(tonumber(rangeBox.Text) or 35000, 1000, 100000)
@@ -766,16 +832,16 @@ do -- alcance
     end)
 end
 
-sectionHeader(pageFruit, "STATUS")
-statusValue = createInfoCard(pageFruit, "📊", "Script Status", "O que o script está fazendo", "Parado")
-local countValue = createInfoCard(pageFruit, "🍎", "Fruits In Server", "Frutas no chão agora", "Nenhuma")
+sectionHeader(fruitR, "Status")
+statusValue = createInfoCard(fruitR, "📊", "Script Status", "O que o script está fazendo", "Parado")
+local countValue = createInfoCard(fruitR, "🍎", "Fruits In Server", "Frutas no chão agora", "Nenhuma")
 
-sectionHeader(pageFruit, "FRUTAS ENCONTRADAS")
-local fruitList = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, pageFruit)
-make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, fruitList)
+sectionHeader(fruitR, "Frutas Encontradas")
+local fruitList = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, fruitR)
+make("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, fruitList)
 
 -- ==========================================
--- PÁGINA: HOP
+-- PÁGINA: HOP & HOP SETTINGS
 -- ==========================================
 local hopStatus
 local triedServers = {}
@@ -807,7 +873,6 @@ local function pickServer()
     return pool[math.random(1, #pool)]
 end
 
--- se o teleporte falhar (ex.: lugar restrito/cheio), libera para tentar outro servidor
 connect(TeleportService.TeleportInitFailed, function(player)
     if player ~= LocalPlayer then return end
     isHopping = false
@@ -834,7 +899,6 @@ local function performServerHop()
         local ok
         local browser = game:GetService("ReplicatedStorage"):FindFirstChild("__ServerBrowser")
         if id and browser then
-            -- Blox Fruits bloqueia TeleportService direto (erro 773): usa o remote do próprio jogo
             triedServers[id] = true
             ok = pcall(function() browser:InvokeServer("teleport", id) end)
         elseif id then
@@ -848,31 +912,29 @@ local function performServerHop()
     end)
 end
 
-pageTitle(pageFind, "Hop")
-sectionHeader(pageFind, "AUTO FIND")
-createToggle(pageFind, "🔎", "Auto Find Fruit", "Pega todas as frutas e troca de servidor", autoFindEnabled, function(s)
+sectionHeader(findL, "Auto Find")
+createToggle(findL, "🔎", "Auto Find Fruit", "Pega todas as frutas e troca de servidor", autoFindEnabled, function(s)
     if s then startAutoFind() else stopAutoFind() end
 end)
-sectionHeader(pageFind, "STATUS")
-hopStatus = createInfoCard(pageFind, "⏱", "Status", "O que o Auto Find está fazendo", autoFindEnabled and "Ativado" or "Desativado")
-textCard(pageFind, "Voa até cada fruta do servidor e pega. Se der, guarda no inventário. Quando não sobrar nenhuma fruta (ou o inventário já estiver cheio), espera o tempo definido em <b>Hop Settings</b> e troca de servidor.")
 
-pageTitle(pageHop, "Hop Settings")
-sectionHeader(pageHop, "TEMPO")
+sectionHeader(findR, "Status")
+hopStatus = createInfoCard(findR, "⏱", "Status", "O que o Auto Find está fazendo", autoFindEnabled and "Ativado" or "Desativado")
+textCard(findR, "Voa até cada fruta do servidor e pega. Se der, guarda no inventário. Quando não sobrar nenhuma fruta (ou o inventário já estiver cheio), espera o tempo definido em <b>Hop Settings</b> e troca de servidor.")
 
-do -- slider
-    local card = newCard(pageHop, 66)
-    txt(card, {Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -80, 0, 16), Font = Enum.Font.GothamBold, Text = "Tempo para trocar de servidor", TextSize = 12}, "TEXT")
-    txt(card, {Position = UDim2.fromOffset(12, 25), Size = UDim2.new(1, -80, 0, 12), Font = Enum.Font.Gotham, Text = "Contado depois de coletar as frutas", TextSize = 10}, "MUTED")
-    local timeText = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(60, 16), Font = Enum.Font.GothamBold, Text = hopTimerValue .. "s", TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
-    local sliderBg = make("Frame", {Position = UDim2.fromOffset(12, 43), Size = UDim2.new(1, -24, 0, 6), BackgroundColor3 = Color3.fromRGB(60, 58, 80), BorderSizePixel = 0}, card)
+sectionHeader(hopL, "Tempo")
+do
+    local card = newCard(hopL, 64)
+    txt(card, {Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -70, 0, 15), Font = Enum.Font.GothamBold, Text = "Tempo para trocar de servidor", TextSize = 11.5}, "TEXT")
+    txt(card, {Position = UDim2.fromOffset(10, 23), Size = UDim2.new(1, -70, 0, 12), Font = Enum.Font.Gotham, Text = "Contado depois de coletar as frutas", TextSize = 9.5}, "MUTED")
+    local timeText = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(52, 15), Font = Enum.Font.GothamBold, Text = hopTimerValue .. "s", TextSize = 11.5, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
+    local sliderBg = make("Frame", {Position = UDim2.fromOffset(10, 42), Size = UDim2.new(1, -20, 0, 5), BackgroundColor3 = Color3.fromRGB(60, 62, 70), BorderSizePixel = 0}, card)
     corner(sliderBg, 3)
     local p0 = (hopTimerValue - 5) / 55
     local fill = make("Frame", {Size = UDim2.new(p0, 0, 1, 0), BorderSizePixel = 0}, sliderBg)
     bind(fill, "BackgroundColor3", "ACCENT")
     corner(fill, 3)
-    local knob = make("Frame", {Size = UDim2.fromOffset(16, 16), Position = UDim2.new(p0, -8, 0.5, -8), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2}, sliderBg)
-    corner(knob, 8)
+    local knob = make("Frame", {Size = UDim2.fromOffset(14, 14), Position = UDim2.new(p0, -7, 0.5, -7), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2}, sliderBg)
+    corner(knob, 7)
     bind(make("UIStroke", {Thickness = 2}, knob), "Color", "ACCENT")
     local hit = make("TextButton", {Position = UDim2.new(0, -6, 0.5, -14), Size = UDim2.new(1, 12, 0, 28), BackgroundTransparency = 1, Text = "", ZIndex = 3}, sliderBg)
 
@@ -881,7 +943,7 @@ do -- slider
         local percent = math.clamp((input.Position.X - sliderBg.AbsolutePosition.X) / math.max(sliderBg.AbsoluteSize.X, 1), 0, 1)
         hopTimerValue = math.floor(5 + percent * 55 + 0.5)
         fill.Size = UDim2.new(percent, 0, 1, 0)
-        knob.Position = UDim2.new(percent, -8, 0.5, -8)
+        knob.Position = UDim2.new(percent, -7, 0.5, -7)
         timeText.Text = hopTimerValue .. "s"
     end
     connect(hit.InputBegan, function(input)
@@ -903,31 +965,23 @@ do -- slider
     end)
 end
 
+sectionHeader(hopR, "Informação")
+textCard(hopR, "Ajuste o intervalo de espera antes de buscar um novo servidor quando não houver mais frutas disponíveis.")
 
 -- ==========================================
 -- PÁGINA: JOB ID
 -- ==========================================
-pageTitle(pageJob, "Job ID")
-sectionHeader(pageJob, "TELEPORTE")
-
-local jobCard = newCard(pageJob, 42)
-local jobIdBox = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Cole o ID do servidor aqui...", Text = "", TextSize = 12, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, jobCard)
+sectionHeader(jobL, "Servidor")
+local jobCard = newCard(jobL, 40)
+local jobIdBox = make("TextBox", {Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Cole o ID do servidor aqui...", Text = "", TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, jobCard)
 bind(jobIdBox, "TextColor3", "TEXT")
 bind(jobIdBox, "PlaceholderColor3", "MUTED")
 
-local function accentButton(parent, text)
-    local b = make("TextButton", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold, Text = text, TextColor3 = WHITE, TextSize = 13, AutoButtonColor = false, LayoutOrder = O()}, parent)
-    bind(b, "BackgroundColor3", "ACCENT")
-    corner(b, 10)
-    connect(b.MouseButton1Down, function() tw(b, TweenInfo.new(0.1), {BackgroundTransparency = 0.35}) end)
-    connect(b.MouseButton1Up, function() tw(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.1}) end)
-    connect(b.MouseLeave, function() tw(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.1}) end)
-    return b
-end
+local goButton = accentButton(jobL, "Ir para Servidor")
+local copyButton = accentButton(jobL, "Copiar Job ID atual")
 
-local goButton = accentButton(pageJob, "Ir para Servidor")
-local copyButton = accentButton(pageJob, "Copiar Job ID atual")
-local jobStatus = txt(pageJob, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
+sectionHeader(jobR, "Resposta")
+local jobStatus = txt(jobR, {Size = UDim2.new(1, 0, 0, 24), Font = Enum.Font.Gotham, Text = "Pronto para conectar.", TextSize = 11, LayoutOrder = O()}, "MUTED")
 
 connect(goButton.MouseButton1Click, function()
     local id = jobIdBox.Text
@@ -958,18 +1012,18 @@ end)
 -- ==========================================
 -- PÁGINA: WEBHOOK
 -- ==========================================
-pageTitle(pageWebhook, "Webhook")
-sectionHeader(pageWebhook, "DISCORD")
-local hookCard = newCard(pageWebhook, 42)
-local hookBox = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "https://discord.com/api/webhooks/...", Text = webhookUrl, TextSize = 11, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, hookCard)
+sectionHeader(hookL, "Discord")
+local hookCard = newCard(hookL, 40)
+local hookBox = make("TextBox", {Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "https://discord.com/api/webhooks/...", Text = webhookUrl, TextSize = 10.5, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, hookCard)
 bind(hookBox, "TextColor3", "TEXT")
 bind(hookBox, "PlaceholderColor3", "MUTED")
 
-local hookStatus
-createToggle(pageWebhook, "📨", "Enviar alertas", "Manda cada fruta encontrada pro Discord", webhookEnabled, function(s) webhookEnabled = s end)
-local hookTest = accentButton(pageWebhook, "Enviar teste")
-hookStatus = txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 18), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
-txt(pageWebhook, {Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.Gotham, Text = "A URL fica salva no arquivo de config. Não compartilhe com ninguém.", TextSize = 9, TextWrapped = true, LayoutOrder = O()}, "MUTED")
+createToggle(hookL, "📨", "Enviar alertas", "Manda cada fruta encontrada pro Discord", webhookEnabled, function(s) webhookEnabled = s end)
+local hookTest = accentButton(hookL, "Enviar teste")
+
+sectionHeader(hookR, "Status & Segurança")
+local hookStatus = txt(hookR, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = "", TextSize = 11, LayoutOrder = O()}, "MUTED")
+textCard(hookR, "A URL fica salva no arquivo de config. Não compartilhe com ninguém.")
 
 connect(hookBox.FocusLost, function()
     webhookUrl = trimStr(hookBox.Text)
@@ -987,34 +1041,12 @@ connect(hookTest.MouseButton1Click, function()
     hookStatus.Text = "Enviando..."
     hookStatus.TextColor3 = C.ACCENT
     task.spawn(function()
-        local ok, msg = postWebhook("✅ Teste do Mars Hub", "Webhook configurado com sucesso!", nil)
+        local ok, msg = postWebhook("Teste do Mars Hub", "Webhook configurado com sucesso!", nil)
         hookStatus.Text = msg
         hookStatus.TextColor3 = ok and C.ACCENT or RED
         if ok then saveSettings() end
     end)
 end)
-
--- ==========================================
--- PÁGINA: TEMAS
--- ==========================================
-local AplicarTema
-pageTitle(pageTheme, "Temas")
-sectionHeader(pageTheme, "APARÊNCIA")
-for _, tema in ipairs({
-    {Nome = "Padrão (Moon)", ID = "Padrao"},
-    {Nome = "Neon Verde", ID = "NeonVerde"},
-    {Nome = "Cyberpunk", ID = "Cyberpunk"},
-    {Nome = "iOS Liquid Glass", ID = "iOS_Liquid"}
-}) do
-    local card = newCard(pageTheme, 44)
-    local dot = make("Frame", {Position = UDim2.new(0, 14, 0.5, -7), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Temas[tema.ID].ACCENT, BorderSizePixel = 0}, card)
-    corner(dot, 7)
-    txt(card, {Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -90, 1, 0), Font = Enum.Font.GothamBold, Text = tema.Nome, TextSize = 12}, "TEXT")
-    local check = txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(20, 44), Font = Enum.Font.GothamBold, Text = "✓", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
-    onTheme(function() check.Visible = (TemaAtual == tema.ID) end)
-    local click = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 3}, card)
-    connect(click.MouseButton1Click, function() AplicarTema(tema.ID) end)
-end
 
 -- ==========================================
 -- DYNAMIC ISLAND
@@ -1120,7 +1152,6 @@ function Hub.close()
 end
 connect(closeButton.MouseButton1Click, Hub.close)
 
--- Arrastar
 connect(topbar.InputBegan, function(input)
     if animating or isMinimized then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -1241,8 +1272,8 @@ local function addListEntry(object)
     if knownFruits[object] then return end
     knownFruits[object] = true
     local entry = newCard(fruitList, 30)
-    txt(entry, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -84, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
-    local soon = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(62, 20), BackgroundColor3 = OFF_COLOR, BackgroundTransparency = 0.3, BorderSizePixel = 0}, entry)
+    txt(entry, {Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -78, 1, 0), Font = Enum.Font.GothamSemibold, Text = object.Name, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+    local soon = make("Frame", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(60, 18), BackgroundColor3 = OFF_COLOR, BackgroundTransparency = 0.25, BorderSizePixel = 0}, entry)
     corner(soon, 6)
     txt(soon, {Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, Text = "TP: em breve", TextSize = 8, TextXAlignment = Enum.TextXAlignment.Center}, "MUTED")
     entries[object] = entry
@@ -1272,7 +1303,7 @@ function scanAll()
     if removed then updateCount() end
 end
 
-local visited = setmetatable({}, {__mode = "k"}) -- frutas já visitadas (ignoradas por um tempo)
+local visited = setmetatable({}, {__mode = "k"})
 
 local function getNearestFruit(any)
     local character = LocalPlayer.Character
@@ -1292,7 +1323,6 @@ local function getNearestFruit(any)
     return nearest
 end
 
--- TP direto (ignora o alcance)
 function tpToFruit(object)
     local character = LocalPlayer.Character
     local pRoot = character and character:FindFirstChild("HumanoidRootPart")
@@ -1311,9 +1341,6 @@ function tpNearest()
     return tpToFruit(target), target.Name
 end
 
--- Voo sem ancorar o personagem.
--- (Antes o HumanoidRootPart ficava Anchored: a posição de peças ancoradas não replica pro
---  servidor, então o servidor nunca via o personagem na fruta e puxava ele de volta.)
 local function travelToFruit(object, token)
     local character = LocalPlayer.Character
     local pRoot = character and character:FindFirstChild("HumanoidRootPart")
@@ -1348,7 +1375,6 @@ local function travelToFruit(object, token)
             or not pRoot.Parent or humanoid.Health <= 0
     end
 
-    -- FASE 1: voar até a fruta (seguindo a posição real dela a cada frame)
     while true do
         if aborted() or gone() then release(); return false end
         local tRoot = getRoot(object)
@@ -1369,7 +1395,6 @@ local function travelToFruit(object, token)
         pRoot.AssemblyAngularVelocity = Vector3.zero
     end
 
-    -- FASE 2: ficar em cima da fruta até ela sumir do mapa (= foi pega)
     local picked = false
     local t0, lastTouch = os.clock(), 0
     while os.clock() - t0 < 2.5 do
@@ -1409,7 +1434,6 @@ do
         return list
     end
 
-    -- tenta guardar no inventário; retorna true se não sobrou nenhuma fruta na mão
     local function tryStoreFruits()
         local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
         local commF = remotes and remotes:FindFirstChild("CommF_")
@@ -1435,7 +1459,7 @@ do
 
     local function findLoop(my)
         local function alive() return running and autoFindEnabled and my == autoFindToken end
-        local blocked = false -- inventário cheio / já tem a fruta: só troca de servidor
+        local blocked = false
         while alive() do
             local target = (not blocked) and getNearestFruit() or nil
             if target and target.Parent then
@@ -1451,7 +1475,7 @@ do
                         setFind("Inventário cheio")
                     end
                 elseif target:IsDescendantOf(Workspace) then
-                    visited[target] = os.clock() + 600 -- não deu pra pegar (provavelmente já tem): ignora
+                    visited[target] = os.clock() + 600
                     setFind("Não pegou, pulando")
                 end
                 task.wait(0.3)
@@ -1495,7 +1519,7 @@ connect(RunService.Heartbeat, function(dt)
 end)
 
 -- ==========================================
--- STOCK (estoque normal + miragem) - lido direto do jogo, sem API externa
+-- STOCK (ESQUERDA: NORMAL | DIREITA: MIRAGEM)
 -- ==========================================
 do
     local function fmtPrice(v)
@@ -1505,12 +1529,10 @@ do
         return "$" .. str
     end
 
-    -- "Dragon-Dragon" -> "Dragon", "T-Rex-T-Rex" -> "T-Rex"
     local function cleanName(name)
         return string.match(name, "^(.+)%-%1$") or name
     end
 
-    -- pede ao servidor do jogo a lista de frutas; mirage = true para o estoque da miragem
     local function fetchStock(mirage)
         local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
         local commF = remotes and remotes:FindFirstChild("CommF_")
@@ -1538,33 +1560,33 @@ do
         return list
     end
 
-    pageTitle(pageStock, "Stock")
-    local refreshBtn = accentButton(pageStock, "Atualizar estoque")
-    local stockStatus = txt(pageStock, {Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.Gotham, Text = "Toque em atualizar para ver o estoque", TextSize = 11, LayoutOrder = O()}, "MUTED")
+    sectionHeader(stockL, "Estoque Normal • 4h")
+    local refreshBtn = accentButton(stockL, "Atualizar estoque")
+    local stockStatus = txt(stockL, {Size = UDim2.new(1, 0, 0, 18), Font = Enum.Font.Gotham, Text = "Toque em atualizar para ver o estoque", TextSize = 10.5, LayoutOrder = O()}, "MUTED")
 
-    local function listContainer()
-        local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, pageStock)
-        make("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, f)
+    local function listContainer(parent)
+        local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = O()}, parent)
+        make("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, f)
         return f
     end
-    sectionHeader(pageStock, "ESTOQUE NORMAL  •  4h")
-    local normalBox = listContainer()
-    sectionHeader(pageStock, "ESTOQUE MIRAGEM  •  2h")
-    local mirageBox = listContainer()
+
+    local normalBox = listContainer(stockL)
+    sectionHeader(stockR, "Estoque Miragem • 2h")
+    local mirageBox = listContainer(stockR)
 
     local function render(container, list)
         for _, c in ipairs(container:GetChildren()) do
             if c:IsA("Frame") then c:Destroy() end
         end
         if not list or #list == 0 then
-            local card = newCard(container, 34)
-            txt(card, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Font = Enum.Font.Gotham, Text = "Sem dados", TextSize = 11}, "MUTED")
+            local card = newCard(container, 32)
+            txt(card, {Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), Font = Enum.Font.Gotham, Text = "Sem dados", TextSize = 10.5}, "MUTED")
             return
         end
         for _, f in ipairs(list) do
-            local card = newCard(container, 34)
-            txt(card, {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -118, 1, 0), Font = Enum.Font.GothamBold, Text = f.name, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
-            txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(100, 34), Font = Enum.Font.GothamBold, Text = fmtPrice(f.price), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
+            local card = newCard(container, 32)
+            txt(card, {Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -104, 1, 0), Font = Enum.Font.GothamBold, Text = f.name, TextSize = 11.5, TextTruncate = Enum.TextTruncate.AtEnd}, "TEXT")
+            txt(card, {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(90, 32), Font = Enum.Font.GothamBold, Text = fmtPrice(f.price), TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Right}, "ACCENT")
         end
     end
 
@@ -1612,7 +1634,6 @@ do
         Splash.status.Text = ""
         tw(blur, TweenInfo.new(0.6), {Size = 24})
         tw(Splash.frame, FADE_IN, {BackgroundTransparency = 0.35})
-        tw(Splash.icon, FADE_IN, {GroupTransparency = 0})
         tw(Splash.title, FADE_IN, {TextTransparency = 0})
         tw(Splash.track, FADE_IN, {BackgroundTransparency = 0.85})
         tw(Splash.fill, FADE_IN, {BackgroundTransparency = 0})
@@ -1633,7 +1654,6 @@ do
 
     local function splashOut()
         tw(Splash.frame, FADE_OUT, {BackgroundTransparency = 1})
-        tw(Splash.icon, FADE_OUT, {GroupTransparency = 1})
         tw(Splash.title, FADE_OUT, {TextTransparency = 1})
         tw(Splash.track, FADE_OUT, {BackgroundTransparency = 1})
         tw(Splash.fill, FADE_OUT, {BackgroundTransparency = 1})
@@ -1655,38 +1675,36 @@ do
         if running and autoFindEnabled then startAutoFind() end
     end
 
-    -- janela de key: mesmo estilo da janela principal
     local function buildKeyWindow()
         local win = make("CanvasGroup", {
             Name = "KeyWindow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(380, 272), BackgroundTransparency = C.Transparencia, BorderSizePixel = 0,
+            Size = UDim2.fromOffset(390, 260), BackgroundTransparency = C.Transparencia, BorderSizePixel = 0,
             GroupTransparency = 1, ZIndex = 6, Visible = false
         }, gui)
         bind(win, "BackgroundColor3", "GLASS_BG")
         corner(win, 14)
-        bind(make("UIStroke", {Transparency = 0.85, Thickness = 1}, win), "Color", "BORDER")
+        bind(make("UIStroke", {Transparency = 0.86, Thickness = 1}, win), "Color", "BORDER")
         local scale = make("UIScale", {Scale = 0.88}, win)
 
-        local top = make("Frame", {Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1}, win)
-        createMarsIcon(top, 34, {Position = UDim2.fromOffset(15, 11)})
-        txt(top, {Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(160, 18), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
-        txt(top, {Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(160, 14), Font = Enum.Font.GothamSemibold, Text = "[Key System]", TextSize = 10}, "MUTED")
-        local kClose = make("TextButton", {Position = UDim2.new(1, -34, 0.5, -12), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextSize = 20, AutoButtonColor = false}, top)
+        local top = make("Frame", {Size = UDim2.new(1, 0, 0, 50), BackgroundTransparency = 1}, win)
+        createMarsIcon(top, 30, {Position = UDim2.fromOffset(14, 10)})
+        txt(top, {Position = UDim2.fromOffset(50, 8), Size = UDim2.fromOffset(160, 16), Font = Enum.Font.GothamBold, Text = "Mars Hub", TextSize = 14}, "TEXT")
+        txt(top, {Position = UDim2.fromOffset(50, 25), Size = UDim2.fromOffset(160, 14), Font = Enum.Font.Gotham, Text = "[Key System]", TextSize = 10}, "MUTED")
+        local kClose = make("TextButton", {Position = UDim2.new(1, -30, 0.5, -11), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, Text = "×", TextSize = 18, AutoButtonColor = false}, top)
         bind(kClose, "TextColor3", "MUTED")
         connect(kClose.MouseEnter, function() tw(kClose, TweenInfo.new(0.15), {TextColor3 = RED}) end)
         connect(kClose.MouseLeave, function() tw(kClose, TweenInfo.new(0.15), {TextColor3 = C.MUTED}) end)
         connect(kClose.MouseButton1Click, Hub.close)
-        local line = make("Frame", {Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, win)
+        local line = make("Frame", {Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0}, win)
         bind(line, "BackgroundColor3", "BORDER")
 
-        local body = make("Frame", {Position = UDim2.fromOffset(0, 57), Size = UDim2.new(1, 0, 1, -57), BackgroundTransparency = 1}, win)
+        local body = make("Frame", {Position = UDim2.fromOffset(0, 51), Size = UDim2.new(1, 0, 1, -51), BackgroundTransparency = 1}, win)
         make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, body)
         make("UIPadding", {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 14)}, body)
 
-        pageTitle(body, "Validar Key")
-        sectionHeader(body, "ACESSO")
-        local card = newCard(body, 42)
-        local box = make("TextBox", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Cole sua key aqui...", Text = "", TextSize = 12, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, card)
+        sectionHeader(body, "Validar Key")
+        local card = newCard(body, 40)
+        local box = make("TextBox", {Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.Gotham, PlaceholderText = "Cole sua key aqui...", Text = "", TextSize = 11.5, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left}, card)
         bind(box, "TextColor3", "TEXT")
         bind(box, "PlaceholderColor3", "MUTED")
         local btn = accentButton(body, "Validar Key")
@@ -1705,7 +1723,6 @@ do
         }) then return end
 
         if savedKey ~= VALID_KEY then
-            -- TELA DE KEY
             splashOut()
             local K = buildKeyWindow()
             tw(blur, TweenInfo.new(0.5), {Size = 18})
@@ -1749,7 +1766,6 @@ do
             task.wait(0.4)
             K.win:Destroy()
 
-            -- SEGUNDO LOADING (pós-validação)
             splashIn()
             if not splashRun({
                 {0.3, "Validando key..."},
